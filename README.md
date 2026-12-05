@@ -52,7 +52,17 @@ uvicorn app.main:app --reload
 
 Tests: `pip install pytest pytest-asyncio && pytest -q`
 
-## Deploy (about 20 minutes)
+## WhatsApp via Meta Cloud API (recommended)
+
+1. developers.facebook.com > My Apps > Create App > Business type > add the **WhatsApp** product.
+2. WhatsApp > API Setup: note the **Phone number ID** and generate a **temporary access token**. Add your own number under "To" and verify it (test numbers can message up to 5 verified numbers).
+3. In Vercel > Settings > Environment Variables add `WA_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_VERIFY_TOKEN` (any word you choose, e.g. `ojasense2026`), and optionally `WA_APP_SECRET` (App settings > Basic). Redeploy.
+4. WhatsApp > Configuration > Webhook: Callback URL `https://<your-app>.vercel.app/meta/webhook`, Verify token = your `WA_VERIFY_TOKEN`. Verify, then subscribe to the **messages** field.
+5. Message the test number from WhatsApp.
+
+Temporary tokens expire after about 24 hours; for the demo, create a System User token in Business Settings so it doesn't expire.
+
+## Deploy with Twilio instead (about 20 minutes)
 
 1. **Groq key:** sign up at console.groq.com, create an API key (free tier).
 2. **Push to GitHub** (new repo, upload this folder).

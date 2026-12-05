@@ -91,3 +91,51 @@ def test_signature_validation(monkeypatch):
     sig = base64.b64encode(hmac.new(b"secret", payload.encode(), hashlib.sha1).digest()).decode()
     r = client.post("/whatsapp", data=form, headers={"X-Twilio-Signature": sig})
     assert r.status_code == 200
+
+
+def _meta_body(msg):
+    return {"entry": [{"changes": [{"value": {"messages": [msg]}}]}]}
+
+
+def test_meta_verify(monkeypatch):
+    monkeypatch.setenv("WA_VERIFY_TOKEN", "oja123")
+    r = client.get("/meta/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "oja123", "hub.challenge": "42"})
+    assert r.status_code == 200 and r.text == "42"
+    r = client.get("/meta/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "wrong", "hub.challenge": "42"})
+    assert r.status_code == 403
+
+
+def test_meta_text_and_dedupe(monkeypatch):
+    sent = []
+
+    async def fake_send(to, text):
+        sent.append((to, text))
+
+    monkeypatch.setattr(main, "meta_send", fake_send)
+    body = _meta_body({"id": "wamid.1", "from": "2348111111111", "type": "text", "text": {"body": "how much be garri"}})
+    assert client.post("/meta/webhook", json=body).status_code == 200
+    client.post("/meta/webhook", json=body)  # retry
+    assert len(sent) == 1 and sent[0][0] == "2348111111111" and "garri" in sent[0][1].lower()
+    # status callbacks without messages are ignored
+    assert client.post("/meta/webhook", json={"entry": [{"changes": [{"value": {"statuses": []}}]}]}).status_code == 200
+
+
+def test_meta_agent_price(monkeypatch):
+    sent = []
+
+    async def fake_send(to, text):
+        sent.append(text)
+
+    monkeypatch.setattr(main, "meta_send", fake_send)
+    body = _meta_body({"id": "wamid.2", "from": "2348000000000", "type": "text", "text": {"body": "PRICE pepper Choba 90000"}})
+    client.post("/meta/webhook", json=body)
+    assert sent[0].startswith("Saved")
+
+
+def test_meta_signature(monkeypatch):
+    import hashlib, hmac, json
+    monkeypatch.setenv("WA_APP_SECRET", "s3")
+    raw = json.dumps({"entry": []}).encode()
+    assert client.post("/meta/webhook", content=raw, headers={"X-Hub-Signature-256": "sha256=bad"}).status_code == 403
+    sig = "sha256=" + hmac.new(b"s3", raw, hashlib.sha256).hexdigest()
+    assert client.post("/meta/webhook", content=raw, headers={"X-Hub-Signature-256": sig, "content-type": "application/json"}).status_code == 200

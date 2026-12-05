@@ -92,6 +92,80 @@ async def whatsapp(request: Request):
     return twiml(heard + answer)
 
 
+# ---- Meta WhatsApp Cloud API webhook --------------------------------------
+GRAPH = "https://graph.facebook.com/" + os.getenv("GRAPH_VERSION", "v27.0")
+_seen_ids: list[str] = []
+
+
+@app.get("/meta/webhook")
+def meta_verify(request: Request):
+    q = request.query_params
+    token = os.getenv("WA_VERIFY_TOKEN", "")
+    if q.get("hub.mode") == "subscribe" and token and q.get("hub.verify_token") == token:
+        return Response(content=q.get("hub.challenge", ""), media_type="text/plain")
+    raise HTTPException(status_code=403, detail="Verification failed")
+
+
+def meta_signature_ok(raw: bytes, header: str) -> bool:
+    secret = os.getenv("WA_APP_SECRET", "")
+    if not secret:  # validation off until the app secret is set
+        return True
+    expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header or "")
+
+
+async def meta_send(to: str, text: str) -> None:
+    async with httpx.AsyncClient(timeout=15) as client:
+        await client.post(
+            f"{GRAPH}/{os.getenv('WA_PHONE_NUMBER_ID', '')}/messages",
+            headers={"Authorization": f"Bearer {os.getenv('WA_TOKEN', '')}"},
+            json={"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[:4000]}},
+        )
+
+
+async def meta_download(media_id: str) -> tuple[bytes, str]:
+    auth = {"Authorization": f"Bearer {os.getenv('WA_TOKEN', '')}"}
+    async with httpx.AsyncClient(timeout=20) as client:
+        meta = (await client.get(f"{GRAPH}/{media_id}", headers=auth)).json()
+        r = await client.get(meta["url"], headers=auth)
+        r.raise_for_status()
+        return r.content, meta.get("mime_type", "audio/ogg").split(";")[0]
+
+
+@app.post("/meta/webhook")
+async def meta_incoming(request: Request):
+    raw = await request.body()
+    if not meta_signature_ok(raw, request.headers.get("X-Hub-Signature-256", "")):
+        raise HTTPException(status_code=403, detail="Bad signature")
+    try:
+        msg = (await request.json())["entry"][0]["changes"][0]["value"]["messages"][0]
+    except (KeyError, IndexError, ValueError):
+        return {"ok": True}  # status updates etc.
+    if msg.get("id") in _seen_ids:  # Meta retries; don't answer twice
+        return {"ok": True}
+    _seen_ids.append(msg.get("id"))
+    del _seen_ids[:-200]
+
+    user, kind, heard = msg.get("from", ""), msg.get("type"), ""
+    if kind == "text":
+        text = msg["text"]["body"].strip()
+    elif kind == "audio":
+        try:
+            audio, mime = await meta_download(msg["audio"]["id"])
+            text = await brain.transcribe(audio, mime)
+            heard = f'(I hear: "{text}")\n\n'
+        except Exception:
+            await meta_send(user, "Sorry, I no fit hear that voice note. Abeg try again or type am.")
+            return {"ok": True}
+    else:
+        await meta_send(user, "Send me text or voice note. Ask me price of garri, pepper, tomatoes and more.")
+        return {"ok": True}
+
+    answer = await handle_text("+" + user.lstrip("+"), text) if text else "Hello! I be OjaSense."
+    await meta_send(user, heard + answer)
+    return {"ok": True}
+
+
 # ---- Web demo (for judges without WhatsApp) -------------------------------
 class ChatIn(BaseModel):
     session: str
