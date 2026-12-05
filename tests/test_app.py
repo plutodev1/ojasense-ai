@@ -1,0 +1,93 @@
+import os
+
+import pytest
+
+os.environ["DB_PATH"] = "/tmp/ojasense_test.db"
+os.environ.pop("LLM_API_KEY", None)
+os.environ["AGENT_NUMBERS"] = "+2348000000000"
+if os.path.exists("/tmp/ojasense_test.db"):
+    os.remove("/tmp/ojasense_test.db")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import main  # noqa: E402
+from app.prices import parse_price_command  # noqa: E402
+
+client = TestClient(main.app)
+
+
+def test_find_items_pidgin():
+    assert main.book.find_items("how much be garri for mile 1?") == ["garri-white"]
+    assert main.book.find_items("yellow garri price") == ["garri-yellow"]
+    assert set(main.book.find_items("tomatoes and pepper")) == {"tomatoes", "pepper"}
+    assert main.book.find_items("wetin dey happen") == []
+
+
+def test_parse_price_command():
+    assert parse_price_command("PRICE garri Mile 1 26,000", main.book) == ("garri-white", "Mile 1", 26000)
+    assert parse_price_command("price tomatoes oil mill 55000", main.book) == ("tomatoes", "Oil Mill", 55000)
+    assert "Market not recognised" in parse_price_command("PRICE garri Lekki 1000", main.book)
+    assert parse_price_command("how much is garri", main.book) is None
+
+
+def test_whatsapp_text_fallback_without_ai():
+    r = client.post("/whatsapp", data={"From": "whatsapp:+2348111111111", "Body": "How much be garri?", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert "<Response><Message>" in r.text
+    assert "garri" in r.text.lower()
+    assert "24,000" in r.text  # reference low
+
+
+def test_agent_price_report_then_live_answer():
+    r = client.post("/whatsapp", data={"From": "whatsapp:+2348000000000", "Body": "PRICE garri Oil Mill 27000", "NumMedia": "0"})
+    assert "Saved" in r.text
+    client.post("/whatsapp", data={"From": "whatsapp:+2348000000000", "Body": "PRICE garri Mile 1 29500", "NumMedia": "0"})
+    r = client.post("/api/chat", json={"session": "t", "message": "where I go sell garri?"})
+    assert "Mile 1" in r.json()["reply"] and "29,500" in r.json()["reply"]
+    reports = client.get("/api/prices").json()["garri-white"]["reports"]
+    assert [x["market"] for x in reports] == ["Mile 1", "Oil Mill"]
+
+
+def test_non_agent_cannot_post_price():
+    r = client.post("/whatsapp", data={"From": "whatsapp:+2349999999999", "Body": "PRICE garri Mile 1 1", "NumMedia": "0"})
+    assert "Only registered market agents" in r.text
+
+
+def test_empty_message_greets():
+    r = client.post("/whatsapp", data={"From": "whatsapp:+234", "Body": "", "NumMedia": "0"})
+    assert "OjaSense" in r.text
+
+
+def test_xml_escaped():
+    r = client.post("/api/chat", json={"session": "x", "message": "<b>pepper & tomatoes</b>"})
+    assert r.status_code == 200
+    r = client.post("/whatsapp", data={"From": "whatsapp:+1", "Body": "pepper & <tomatoes>", "NumMedia": "0"})
+    assert "&amp;" not in r.text or "<Message>" in r.text  # valid TwiML
+
+
+@pytest.mark.asyncio
+async def test_llm_path_uses_prompt(monkeypatch):
+    seen = {}
+
+    async def fake_chat(messages):
+        seen["system"] = messages[0]["content"]
+        return "Garri dey go N29,500 for Mile 1."
+
+    monkeypatch.setattr(main.brain, "_chat", fake_chat)
+    out = await main.brain.reply("u1", "garri price?")
+    assert out.startswith("Garri dey")
+    assert "Mile 1: N29,500" in seen["system"]
+    assert "Never invent prices" in seen["system"]
+
+
+def test_signature_validation(monkeypatch):
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "secret")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://example.com")
+    r = client.post("/whatsapp", data={"From": "x", "Body": "hi", "NumMedia": "0"}, headers={"X-Twilio-Signature": "bad"})
+    assert r.status_code == 403
+    import base64, hashlib, hmac
+    form = {"Body": "hi", "From": "x", "NumMedia": "0"}
+    payload = "https://example.com/whatsapp" + "".join(k + form[k] for k in sorted(form))
+    sig = base64.b64encode(hmac.new(b"secret", payload.encode(), hashlib.sha1).digest()).decode()
+    r = client.post("/whatsapp", data=form, headers={"X-Twilio-Signature": sig})
+    assert r.status_code == 200

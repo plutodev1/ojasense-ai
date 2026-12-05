@@ -1,0 +1,124 @@
+"""Price book: reference prices from data/prices.json + live market reports in SQLite."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sqlite3
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SEED_FILE = ROOT / "data" / "prices.json"
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9 ]", " ", text.lower()).strip()
+
+
+class PriceBook:
+    def __init__(self, db_path: str | None = None, seed_file: Path = SEED_FILE):
+        self.seed = json.loads(Path(seed_file).read_text())
+        self.items = {i["key"]: i for i in self.seed["items"]}
+        self.markets = self.seed["markets"]
+        default_db = "/tmp/ojasense.db" if os.getenv("VERCEL") else str(ROOT / "data" / "ojasense.db")
+        self.db_path = db_path or os.getenv("DB_PATH", default_db)
+        self._init_db()
+
+    # ---- storage -------------------------------------------------------
+    def _conn(self):
+        return sqlite3.connect(self.db_path)
+
+    def _init_db(self):
+        with self._conn() as c:
+            c.execute(
+                """CREATE TABLE IF NOT EXISTS reports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    item TEXT NOT NULL, market TEXT NOT NULL,
+                    price INTEGER NOT NULL, reporter TEXT, ts REAL NOT NULL)"""
+            )
+
+    def add_report(self, item_key: str, market: str, price: int, reporter: str = "") -> None:
+        with self._conn() as c:
+            c.execute(
+                "INSERT INTO reports (item, market, price, reporter, ts) VALUES (?,?,?,?,?)",
+                (item_key, market, int(price), reporter, time.time()),
+            )
+
+    def latest_reports(self, item_key: str, max_age_days: int = 14) -> list[dict]:
+        """Most recent report per market for an item, within max_age_days."""
+        cutoff = time.time() - max_age_days * 86400
+        with self._conn() as c:
+            rows = c.execute(
+                """SELECT market, price, ts FROM reports r
+                   WHERE item=? AND ts>=? AND ts=(SELECT MAX(ts) FROM reports
+                        WHERE item=r.item AND market=r.market)
+                   ORDER BY price DESC""",
+                (item_key, cutoff),
+            ).fetchall()
+        return [{"market": m, "price": p, "ts": t} for m, p, t in rows]
+
+    # ---- lookup --------------------------------------------------------
+    def find_items(self, text: str) -> list[str]:
+        """Item keys mentioned in free text (longest alias match wins per item)."""
+        t = f" {_norm(text)} "
+        found = []
+        for key, item in self.items.items():
+            for alias in sorted(item["aliases"] + [item["name"]], key=len, reverse=True):
+                if f" {_norm(alias)} " in t:
+                    found.append(key)
+                    break
+        # "white garri" also matches plain "garri"; drop the generic duplicate
+        if "garri-yellow" in found and "garri-white" in found and "white" not in t:
+            found.remove("garri-white")
+        return found
+
+    def find_market(self, text: str) -> str | None:
+        t = _norm(text).replace(" ", "")
+        for m in self.markets:
+            if _norm(m).replace(" ", "") in t:
+                return m
+        return None
+
+    # ---- context for the model -----------------------------------------
+    def item_summary(self, key: str) -> str:
+        item = self.items[key]
+        lines = [f"{item['name']} (per {item['unit']}):"]
+        reports = self.latest_reports(key)
+        if reports:
+            for r in reports:
+                age = int((time.time() - r["ts"]) // 86400)
+                when = "today" if age == 0 else f"{age}d ago"
+                lines.append(f"  - {r['market']}: N{r['price']:,} (reported {when})")
+        ref = item.get("reference")
+        if ref:
+            lines.append(f"  - Reference range: N{ref['low']:,}-N{ref['high']:,} ({ref['source']})")
+        if not reports and not ref:
+            lines.append("  - No price data yet.")
+        lines.append(f"  - Storage: {item['storage']}")
+        return "\n".join(lines)
+
+    def context(self, item_keys: list[str] | None = None) -> str:
+        keys = item_keys or list(self.items)
+        parts = [self.item_summary(k) for k in keys]
+        parts.append(f"Season: {self.seed['season_note']}")
+        parts.append("PH markets tracked: " + ", ".join(self.markets))
+        return "\n".join(parts)
+
+
+PRICE_CMD = re.compile(r"^\s*price\s+(.+?)\s+(\d[\d,]*)\s*$", re.I)
+
+
+def parse_price_command(text: str, book: PriceBook):
+    """'PRICE garri Mile 1 26000' -> (item_key, market, 26000) or an error string."""
+    m = PRICE_CMD.match(text)
+    if not m:
+        return None
+    body, amount = m.group(1), int(m.group(2).replace(",", ""))
+    items = book.find_items(body)
+    market = book.find_market(body)
+    if len(items) != 1:
+        return "Format: PRICE <item> <market> <amount>  e.g. PRICE garri Mile 1 26000"
+    if not market:
+        return "Market not recognised. Use one of: " + ", ".join(book.markets)
+    return items[0], market, amount

@@ -1,0 +1,127 @@
+{
+  "_about": "Seed prices. Reference figures are Nairametrics' Lagos wholesale market survey, Nov 2026 (Mile 12, Daleko, Mushin, Oyingbo, Ile-Epo). Replace with Port Harcourt market prices (Mile 1, Oil Mill, Rumuokoro, Creek Road, Choba) using the PRICE command or by editing this file.",
+  "season_note": "December: festive demand usually pushes food prices up in the weeks before Christmas, then prices ease in January.",
+  "markets": ["Mile 1", "Oil Mill", "Rumuokoro", "Creek Road", "Choba"],
+  "items": [
+    {
+      "key": "garri-white",
+      "name": "White garri",
+      "aliases": ["garri", "gari", "white garri", "white gari", "cassava flakes"],
+      "unit": "50kg bag",
+      "reference": {"low": 24000, "high": 30000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Dry it well, bag it airtight, keep off the floor on pallets, away from damp walls. Keeps for months if dry."
+    },
+    {
+      "key": "garri-yellow",
+      "name": "Yellow garri",
+      "aliases": ["yellow garri", "yellow gari", "red garri"],
+      "unit": "50kg bag",
+      "reference": {"low": 21000, "high": 26000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Same as white garri: dry, airtight bags, on pallets off the floor."
+    },
+    {
+      "key": "beans-brown",
+      "name": "Brown beans",
+      "aliases": ["beans", "brown beans", "ewa", "honey beans"],
+      "unit": "50kg bag",
+      "reference": {"low": 75000, "high": 80000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Dry well before storing. Hermetic (PICS-type) triple bags stop weevils without chemicals."
+    },
+    {
+      "key": "beans-oloyin",
+      "name": "Oloyin (honey) beans",
+      "aliases": ["oloyin", "oloyin beans"],
+      "unit": "50kg bag",
+      "reference": {"low": 85000, "high": 95000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Dry well, store in hermetic bags off the floor."
+    },
+    {
+      "key": "rice-local",
+      "name": "Local long-grain rice (Mama's Pride)",
+      "aliases": ["rice", "local rice", "ofada"],
+      "unit": "50kg bag",
+      "reference": {"low": 84000, "high": 95000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Cool, dry, off the floor, sealed against rats and weevils."
+    },
+    {
+      "key": "maize",
+      "name": "Maize (corn), dry grain",
+      "aliases": ["maize", "corn", "oka"],
+      "unit": "50kg bag",
+      "reference": {"low": 50000, "high": 60000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Dry grain properly before bagging; damp maize grows aflatoxin mould. Hermetic bags work best."
+    },
+    {
+      "key": "pepper",
+      "name": "Fresh pepper (tatashe/rodo mix)",
+      "aliases": ["pepper", "rodo", "tatashe", "ata", "scotch bonnet"],
+      "unit": "big bag",
+      "reference": {"low": 80000, "high": 150000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Spoils fast. Keep in shade with air flow. If you can't sell in 3-4 days, sun-dry it and sell as dried pepper."
+    },
+    {
+      "key": "tomatoes",
+      "name": "Round tomatoes",
+      "aliases": ["tomato", "tomatoes", "tomatos"],
+      "unit": "big basket",
+      "reference": {"low": 40000, "high": 70000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Very perishable. Sort out soft/bruised ones first, use plastic crates not sacks, don't stack deep, keep in shade. Sell within 2-3 days."
+    },
+    {
+      "key": "palm-oil",
+      "name": "Palm oil (local)",
+      "aliases": ["palm oil", "red oil", "mmanu"],
+      "unit": "5 litres",
+      "reference": {"low": 8000, "high": 10000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Sealed clean containers, cool dark place. Keeps for months."
+    },
+    {
+      "key": "sweet-potatoes",
+      "name": "Sweet potatoes",
+      "aliases": ["sweet potato", "sweet potatoes", "potato"],
+      "unit": "big bag",
+      "reference": {"low": 45000, "high": 50000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Handle gently, cure in shade a few days, store cool and ventilated."
+    },
+    {
+      "key": "eggs",
+      "name": "Eggs",
+      "aliases": ["egg", "eggs", "crate"],
+      "unit": "crate (30)",
+      "reference": {"low": 5500, "high": 6000, "source": "Lagos markets, Nov 2026"},
+      "storage": "Cool shaded place, pointed end down, sell within 2-3 weeks."
+    },
+    {
+      "key": "yam",
+      "name": "Yam",
+      "aliases": ["yam", "ji", "tubers"],
+      "unit": "tuber (medium)",
+      "reference": null,
+      "storage": "Ventilated barn or shade, don't cut or bruise tubers, check weekly and remove rotting ones."
+    },
+    {
+      "key": "cassava",
+      "name": "Cassava (fresh tubers)",
+      "aliases": ["cassava", "akpu", "fresh cassava"],
+      "unit": "bag",
+      "reference": null,
+      "storage": "Rots within 2-3 days of harvest. Leave it in the ground until you're ready, or process quickly into garri/fufu."
+    },
+    {
+      "key": "plantain",
+      "name": "Plantain",
+      "aliases": ["plantain", "plantains", "ogede", "bunch"],
+      "unit": "bunch",
+      "reference": null,
+      "storage": "Hang bunches in shade, separate ripe fingers from unripe so they don't speed up ripening."
+    },
+    {
+      "key": "fish-fresh",
+      "name": "Fresh fish",
+      "aliases": ["fish", "fresh fish", "catfish", "croaker"],
+      "unit": "kg",
+      "reference": null,
+      "storage": "Ice immediately. If no ice, smoke or dry it the same day."
+    }
+  ]
+}
