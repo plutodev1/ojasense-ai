@@ -166,6 +166,62 @@ async def meta_incoming(request: Request):
     return {"ok": True}
 
 
+# ---- Telegram bot ----------------------------------------------------------
+def tg_api(method: str) -> str:
+    return f"https://api.telegram.org/bot{os.getenv('TELEGRAM_BOT_TOKEN', '')}/{method}"
+
+
+def tg_secret() -> str:
+    # Derived from the bot token so no extra setting is needed.
+    return hashlib.sha256(("ojasense:" + os.getenv("TELEGRAM_BOT_TOKEN", "")).encode()).hexdigest()[:32]
+
+
+async def tg_send(chat_id: int, text: str) -> None:
+    async with httpx.AsyncClient(timeout=15) as client:
+        await client.post(tg_api("sendMessage"), json={"chat_id": chat_id, "text": text[:4000]})
+
+
+@app.get("/telegram/setup")
+async def tg_setup(request: Request):
+    """Open once in a browser after setting TELEGRAM_BOT_TOKEN: points Telegram at this app."""
+    if not os.getenv("TELEGRAM_BOT_TOKEN"):
+        raise HTTPException(status_code=400, detail="Set TELEGRAM_BOT_TOKEN in Vercel first, then redeploy.")
+    url = str(request.base_url).replace("http://", "https://").rstrip("/") + "/telegram/webhook"
+    async with httpx.AsyncClient(timeout=15) as client:
+        r = await client.post(tg_api("setWebhook"), json={"url": url, "secret_token": tg_secret()})
+    ok = r.json().get("ok")
+    return {"ok": ok, "webhook": url, "next": "Open your bot in Telegram and send a message." if ok else r.json()}
+
+
+@app.post("/telegram/webhook")
+async def tg_incoming(request: Request):
+    if not hmac.compare_digest(request.headers.get("X-Telegram-Bot-Api-Secret-Token", ""), tg_secret()):
+        raise HTTPException(status_code=403, detail="Bad secret")
+    msg = (await request.json()).get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    if not chat_id:
+        return {"ok": True}
+    text, heard = (msg.get("text") or "").strip(), ""
+    voice = msg.get("voice") or msg.get("audio")
+    if voice:
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                path = (await client.get(tg_api("getFile"), params={"file_id": voice["file_id"]})).json()["result"]["file_path"]
+                r = await client.get(f"https://api.telegram.org/file/bot{os.getenv('TELEGRAM_BOT_TOKEN', '')}/{path}")
+                r.raise_for_status()
+            text = await brain.transcribe(r.content, voice.get("mime_type", "audio/ogg"))
+            heard = f'(I hear: "{text}")\n\n'
+        except Exception:
+            await tg_send(chat_id, "Sorry, I no fit hear that voice note. Abeg try again or type am.")
+            return {"ok": True}
+    if not text or text == "/start":
+        await tg_send(chat_id, "Hello! I be OjaSense. Ask me price of garri, pepper, tomatoes, beans and more. Type or send voice note.")
+        return {"ok": True}
+    user = "tg:" + str((msg.get("from") or {}).get("username") or chat_id)
+    await tg_send(chat_id, heard + await handle_text(user, text))
+    return {"ok": True}
+
+
 # ---- Web demo (for judges without WhatsApp) -------------------------------
 class ChatIn(BaseModel):
     session: str

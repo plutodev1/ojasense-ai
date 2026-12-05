@@ -52,7 +52,16 @@ uvicorn app.main:app --reload
 
 Tests: `pip install pytest pytest-asyncio && pytest -q`
 
-## WhatsApp via Meta Cloud API (recommended)
+## Telegram (no Meta or Twilio account needed)
+
+1. In Telegram, message @BotFather > `/newbot` > pick a name (e.g. OjaSense AI) and a username ending in `bot`. Copy the token it gives you.
+2. Vercel > Settings > Environment Variables: add `TELEGRAM_BOT_TOKEN` = that token. Redeploy.
+3. Open `https://<your-app>.vercel.app/telegram/setup` once in a browser. It should say `"ok": true`.
+4. Open your bot in Telegram and send "How much be garri?" or a voice note.
+
+To let yourself post prices from Telegram, add `tg:<your_telegram_username>` to `AGENT_NUMBERS`.
+
+## WhatsApp via Meta Cloud API
 
 1. developers.facebook.com > My Apps > Create App > Business type > add the **WhatsApp** product.
 2. WhatsApp > API Setup: note the **Phone number ID** and generate a **temporary access token**. Add your own number under "To" and verify it (test numbers can message up to 5 verified numbers).

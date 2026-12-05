@@ -139,3 +139,21 @@ def test_meta_signature(monkeypatch):
     assert client.post("/meta/webhook", content=raw, headers={"X-Hub-Signature-256": "sha256=bad"}).status_code == 403
     sig = "sha256=" + hmac.new(b"s3", raw, hashlib.sha256).hexdigest()
     assert client.post("/meta/webhook", content=raw, headers={"X-Hub-Signature-256": sig, "content-type": "application/json"}).status_code == 200
+
+
+def test_telegram(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    monkeypatch.setenv("AGENT_NUMBERS", "+2348000000000,tg:pluto")
+    sent = []
+
+    async def fake_send(chat_id, text):
+        sent.append((chat_id, text))
+
+    monkeypatch.setattr(main, "tg_send", fake_send)
+    upd = {"message": {"chat": {"id": 7}, "from": {"username": "pluto"}, "text": "PRICE yam Choba 3000"}}
+    assert client.post("/telegram/webhook", json=upd).status_code == 403  # no secret
+    h = {"X-Telegram-Bot-Api-Secret-Token": main.tg_secret()}
+    client.post("/telegram/webhook", json=upd, headers=h)
+    upd["message"]["text"] = "how much be yam"
+    client.post("/telegram/webhook", json=upd, headers=h)
+    assert sent[0][1].startswith("Saved") and "3,000" in sent[1][1]
