@@ -73,15 +73,21 @@ class Brain:
         if not key:
             raise RuntimeError("LLM_API_KEY not set")
         base = _env("LLM_BASE_URL", "https://api.groq.com/openai/v1")
-        model = _env("LLM_MODEL", "llama-3.3-70b-versatile")
+        model = _env("LLM_MODEL", "openai/gpt-oss-120b")
+        payload = {"model": model, "messages": messages, "temperature": 0.3, "max_tokens": 700}
+        if "gpt-oss" in model:
+            payload["reasoning_effort"] = "low"  # short thinking so replies come fast
         async with httpx.AsyncClient(timeout=20) as client:
             r = await client.post(
                 f"{base}/chat/completions",
                 headers={"Authorization": f"Bearer {key}"},
-                json={"model": model, "messages": messages, "temperature": 0.3, "max_tokens": 220},
+                json=payload,
             )
             r.raise_for_status()
-            return r.json()["choices"][0]["message"]["content"].strip()
+            content = (r.json()["choices"][0]["message"].get("content") or "").strip()
+            if not content:
+                raise RuntimeError("empty reply")
+            return content
 
     def fallback(self, text: str) -> str:
         """No-AI answer so the bot never goes silent."""

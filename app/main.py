@@ -345,7 +345,7 @@ async def health_ai():
     if not key:
         return {"ok": False, "problem": "LLM_API_KEY is not set"}
     base = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").strip()
-    model = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile").strip()
+    model = os.getenv("LLM_MODEL", "openai/gpt-oss-120b").strip()
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             r = await client.post(f"{base}/chat/completions", headers={"Authorization": f"Bearer {key}"},
