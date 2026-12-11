@@ -173,3 +173,10 @@ def test_market_board_live_report():
     main.book.add_report("beans-brown", "Choba", 79000, reporter="test")
     assert "N79,000" in main.handle_command("/markets choba")
     assert "Choba (live)" in main.book.board_line("beans-brown") or "live" in main.book.board_line("beans-brown")
+
+
+def test_agent_matching_is_forgiving(monkeypatch):
+    monkeypatch.setenv("AGENT_NUMBERS", "tg:@PlutoDev , +2348000000000")
+    assert main.is_agent("plutodev|12345")
+    assert main.is_agent("whatsapp:+2348000000000")
+    assert not main.is_agent("someone|999")

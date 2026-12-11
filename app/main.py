@@ -24,9 +24,20 @@ book = PriceBook()
 brain = Brain(book)
 
 
+def _agent_key(value: str) -> str:
+    """Normalise an agent id: case, spaces, '@', 'whatsapp:' and 'tg:' prefixes don't matter."""
+    v = value.strip().lower().replace("whatsapp:", "").replace("tg:", "").lstrip("@").replace(" ", "")
+    return v
+
+
 def agent_numbers() -> set[str]:
     raw = os.getenv("AGENT_NUMBERS", "")
-    return {n.strip().replace("whatsapp:", "") for n in raw.split(",") if n.strip()}
+    return {_agent_key(n) for n in raw.split(",") if n.strip()}
+
+
+def is_agent(user_id: str) -> bool:
+    ids = {_agent_key(part) for part in user_id.split("|")}
+    return bool(ids & agent_numbers())
 
 
 async def handle_text(user_id: str, text: str) -> str:
@@ -35,8 +46,9 @@ async def handle_text(user_id: str, text: str) -> str:
     if reply is not None:
         return reply
     if text.strip().lower().startswith("price "):
-        if user_id.replace("whatsapp:", "") not in agent_numbers():
-            return "Only registered market agents can post prices. Ask me any price question instead."
+        if not is_agent(user_id):
+            return ("Only registered market agents can post prices. Ask me any price question instead.\n"
+                    "(Agent? Send /whoami and add that ID to AGENT_NUMBERS.)")
         parsed = parse_price_command(text, book)
         if isinstance(parsed, str):
             return parsed
@@ -282,7 +294,13 @@ async def tg_incoming(request: Request):
     if not text:
         await tg_send(chat_id, WELCOME)
         return {"ok": True}
-    user = "tg:" + str((msg.get("from") or {}).get("username") or chat_id)
+    sender = msg.get("from") or {}
+    username = sender.get("username") or ""
+    user = "|".join(x for x in (username, str(sender.get("id") or chat_id)) if x)
+    if text.split("@")[0].strip().lower() == "/whoami":
+        await tg_send(chat_id, f"Your agent ID: tg:{username or sender.get('id') or chat_id}\n"
+                               f"Agent status: {'YES ✅' if is_agent(user) else 'not yet'}")
+        return {"ok": True}
     await tg_send(chat_id, heard + await handle_text(user, text))
     return {"ok": True}
 
