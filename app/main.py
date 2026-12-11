@@ -1,4 +1,4 @@
-"""OjaSense AI - WhatsApp market assistant for Port Harcourt farmers and traders."""
+"""OjaSense AI - Telegram/WhatsApp market assistant for Port Harcourt farmers and traders."""
 from __future__ import annotations
 
 import base64
@@ -30,7 +30,10 @@ def agent_numbers() -> set[str]:
 
 
 async def handle_text(user_id: str, text: str) -> str:
-    """Shared logic for WhatsApp and the web demo."""
+    """Shared logic for Telegram, WhatsApp and the web demo."""
+    reply = handle_command(text.strip())
+    if reply is not None:
+        return reply
     if text.strip().lower().startswith("price "):
         if user_id.replace("whatsapp:", "") not in agent_numbers():
             return "Only registered market agents can post prices. Ask me any price question instead."
@@ -42,6 +45,52 @@ async def handle_text(user_id: str, text: str) -> str:
             book.add_report(item, market, amount, reporter=user_id)
             return f"Saved: {book.items[item]['name']} at {market} = N{amount:,}. Thank you!"
     return await brain.reply(user_id, text)
+
+
+WELCOME = (
+    "Hello! I be OjaSense 🧺\n"
+    "Ask me price of garri, rice, beans, pepper, tomatoes, palm oil and more, "
+    "in Pidgin or English, by text or voice note.\n\n"
+    "Commands:\n"
+    "/prices - today's price board\n"
+    "/prices garri - one item, all markets\n"
+    "/markets - markets we track\n"
+    "/markets Mile 1 - live prices at one market\n"
+    "/help - how to use OjaSense"
+)
+
+
+def handle_command(text: str) -> str | None:
+    """Slash commands. Returns None when the text is not a known command."""
+    if not text.startswith("/"):
+        return None
+    head, _, arg = text.partition(" ")
+    cmd = head.split("@")[0].lower()  # "/prices@OjaSenseBot" -> "/prices"
+    arg = arg.strip()
+    if cmd in ("/start", "/help"):
+        return WELCOME
+    if cmd == "/prices":
+        if arg:
+            keys = book.find_items(arg)
+            if not keys:
+                return "I no know that item yet. Try: " + ", ".join(i["name"] for i in list(book.items.values())[:8])
+            return "\n\n".join(book.item_summary(k) for k in keys)
+        lines = [book.board_line(k) for k in book.items]
+        return ("📊 OjaSense price board\n\n" + "\n".join(lines) +
+                "\n\nLive = reported today by PH market agents. Reference = recent wholesale range."
+                "\nFor one item: /prices garri")
+    if cmd == "/markets":
+        if arg:
+            market = book.find_market(arg)
+            if not market:
+                return "Market not recognised. We track: " + ", ".join(book.markets)
+            lines = book.market_board(market)
+            if not lines:
+                return f"No live reports from {market} in the last 2 weeks yet. Try /prices for reference prices."
+            return f"📍 Live prices at {market}\n\n" + "\n".join(lines)
+        return ("📍 Markets we track in Port Harcourt:\n" + "\n".join("• " + m for m in book.markets) +
+                "\n\nFor one market: /markets Mile 1")
+    return None
 
 
 # ---- Twilio WhatsApp webhook ---------------------------------------------
@@ -181,6 +230,18 @@ async def tg_send(chat_id: int, text: str) -> None:
         await client.post(tg_api("sendMessage"), json={"chat_id": chat_id, "text": text[:4000]})
 
 
+TG_COMMANDS = [
+    {"command": "prices", "description": "Today's price board (or /prices garri)"},
+    {"command": "markets", "description": "Markets we track (or /markets Mile 1)"},
+    {"command": "help", "description": "How to use OjaSense"},
+]
+TG_ABOUT = "Daily food prices from Port Harcourt markets. Ask in Pidgin or English, by text or voice note."
+TG_DESCRIPTION = (
+    "I be OjaSense 🧺 Ask me the price of garri, rice, pepper, tomatoes and more at Mile 1, Oil Mill, "
+    "Rumuokoro, Creek Road and Choba. I go also tell you where to sell and how to store your produce so e no spoil."
+)
+
+
 @app.get("/telegram/setup")
 async def tg_setup(request: Request):
     """Open once in a browser after setting TELEGRAM_BOT_TOKEN: points Telegram at this app."""
@@ -189,6 +250,10 @@ async def tg_setup(request: Request):
     url = str(request.base_url).replace("http://", "https://").rstrip("/") + "/telegram/webhook"
     async with httpx.AsyncClient(timeout=15) as client:
         r = await client.post(tg_api("setWebhook"), json={"url": url, "secret_token": tg_secret()})
+        # Menu, profile text and description, so nothing has to be typed into BotFather.
+        await client.post(tg_api("setMyCommands"), json={"commands": TG_COMMANDS})
+        await client.post(tg_api("setMyShortDescription"), json={"short_description": TG_ABOUT})
+        await client.post(tg_api("setMyDescription"), json={"description": TG_DESCRIPTION})
     ok = r.json().get("ok")
     return {"ok": ok, "webhook": url, "next": "Open your bot in Telegram and send a message." if ok else r.json()}
 
@@ -214,8 +279,8 @@ async def tg_incoming(request: Request):
         except Exception:
             await tg_send(chat_id, "Sorry, I no fit hear that voice note. Abeg try again or type am.")
             return {"ok": True}
-    if not text or text == "/start":
-        await tg_send(chat_id, "Hello! I be OjaSense. Ask me price of garri, pepper, tomatoes, beans and more. Type or send voice note.")
+    if not text:
+        await tg_send(chat_id, WELCOME)
         return {"ok": True}
     user = "tg:" + str((msg.get("from") or {}).get("username") or chat_id)
     await tg_send(chat_id, heard + await handle_text(user, text))
@@ -259,10 +324,15 @@ def prices():
 
 
 @app.get("/")
-def demo_page():
+def home_page():
     return FileResponse(ROOT / "static" / "index.html")
 
 
 @app.get("/health")
 def health():
-    return {"ok": True, "ai": bool(os.getenv("LLM_API_KEY"))}
+    return {
+        "ok": True,
+        "ai": bool(os.getenv("LLM_API_KEY")),
+        "telegram": bool(os.getenv("TELEGRAM_BOT_TOKEN")),
+        "storage": "supabase" if book.supabase else "sqlite",
+    }

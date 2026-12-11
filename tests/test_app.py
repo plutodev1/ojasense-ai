@@ -157,3 +157,19 @@ def test_telegram(monkeypatch):
     upd["message"]["text"] = "how much be yam"
     client.post("/telegram/webhook", json=upd, headers=h)
     assert sent[0][1].startswith("Saved") and "3,000" in sent[1][1]
+
+
+def test_commands():
+    assert "/prices" in main.handle_command("/start")
+    board = main.handle_command("/prices@OjaSenseBot")
+    assert "price board" in board and "White garri" in board
+    assert "Brown beans" in main.handle_command("/prices beans")
+    assert "Mile 1" in main.handle_command("/markets")
+    assert "Market not recognised" in main.handle_command("/markets Lekki")
+    assert main.handle_command("how much be garri") is None
+
+
+def test_market_board_live_report():
+    main.book.add_report("beans-brown", "Choba", 79000, reporter="test")
+    assert "N79,000" in main.handle_command("/markets choba")
+    assert "Choba (live)" in main.book.board_line("beans-brown") or "live" in main.book.board_line("beans-brown")

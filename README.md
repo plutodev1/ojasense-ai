@@ -1,6 +1,6 @@
 # OjaSense AI
 
-**A WhatsApp market assistant for smallholder farmers and market traders in Port Harcourt.**
+**A Telegram market assistant for smallholder farmers and market traders in Port Harcourt.** Bot: [@OjaSenseBot](https://t.me/OjaSenseBot)
 Send a voice note or text in Pidgin or English and get market prices, where to sell, and how to store produce so it doesn't spoil.
 
 Built for the Calabar Build with AI Hackathon 2026 (Tech Conference Calabar). Challenge: Solve Local Problems with AI.
@@ -59,7 +59,30 @@ Tests: `pip install pytest pytest-asyncio && pytest -q`
 3. Open `https://<your-app>.vercel.app/telegram/setup` once in a browser. It should say `"ok": true`.
 4. Open your bot in Telegram and send "How much be garri?" or a voice note.
 
+`/telegram/setup` also sets the bot's command menu, About text and description, so nothing else needs typing into BotFather.
+
 To let yourself post prices from Telegram, add `tg:<your_telegram_username>` to `AGENT_NUMBERS`.
+
+### Bot commands
+
+| Command | What it does |
+|---|---|
+| `/prices` | Price board for every item |
+| `/prices garri` | One item across all markets, plus storage tip |
+| `/markets` | Markets tracked |
+| `/markets Mile 1` | Live agent prices at one market |
+| `/help` | How to use the bot |
+| `PRICE garri Mile 1 26000` | Agents only: post a live price |
+
+### Permanent price storage (Supabase)
+
+On Vercel the SQLite file is temporary, so agent reports can disappear. To keep them:
+
+1. Create a free project at supabase.com.
+2. SQL Editor > paste `supabase/schema.sql` > Run.
+3. Project Settings > API: copy the Project URL and the `service_role` key.
+4. Vercel > Environment Variables: add `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. Redeploy.
+5. `https://<your-app>.vercel.app/health` should show `"storage": "supabase"`.
 
 ## WhatsApp via Meta Cloud API
 

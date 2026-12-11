@@ -1,4 +1,8 @@
-"""Price book: reference prices from data/prices.json + live market reports in SQLite."""
+"""Price book: reference prices from data/prices.json + live market reports.
+
+Reports are stored in Supabase when SUPABASE_URL and SUPABASE_SERVICE_KEY are set
+(permanent), otherwise in a local SQLite file (fine for local runs and demos).
+"""
 from __future__ import annotations
 
 import json
@@ -7,6 +11,8 @@ import re
 import sqlite3
 import time
 from pathlib import Path
+
+import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 SEED_FILE = ROOT / "data" / "prices.json"
@@ -26,10 +32,24 @@ class PriceBook:
         self._init_db()
 
     # ---- storage -------------------------------------------------------
+    @property
+    def supabase(self) -> bool:
+        return bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_KEY"))
+
+    def _sb(self, method: str, params: dict | None = None, json_body=None):
+        key = os.getenv("SUPABASE_SERVICE_KEY", "")
+        headers = {"apikey": key, "Authorization": f"Bearer {key}", "Prefer": "return=minimal"}
+        url = os.getenv("SUPABASE_URL", "").rstrip("/") + "/rest/v1/reports"
+        r = httpx.request(method, url, params=params, json=json_body, headers=headers, timeout=10)
+        r.raise_for_status()
+        return r.json() if r.content else None
+
     def _conn(self):
         return sqlite3.connect(self.db_path)
 
     def _init_db(self):
+        if self.supabase:
+            return  # table is created once with supabase/schema.sql
         with self._conn() as c:
             c.execute(
                 """CREATE TABLE IF NOT EXISTS reports (
@@ -39,15 +59,30 @@ class PriceBook:
             )
 
     def add_report(self, item_key: str, market: str, price: int, reporter: str = "") -> None:
+        row = {"item": item_key, "market": market, "price": int(price), "reporter": reporter, "ts": time.time()}
+        if self.supabase:
+            self._sb("POST", json_body=row)
+            return
         with self._conn() as c:
             c.execute(
                 "INSERT INTO reports (item, market, price, reporter, ts) VALUES (?,?,?,?,?)",
-                (item_key, market, int(price), reporter, time.time()),
+                (row["item"], row["market"], row["price"], row["reporter"], row["ts"]),
             )
 
     def latest_reports(self, item_key: str, max_age_days: int = 14) -> list[dict]:
-        """Most recent report per market for an item, within max_age_days."""
+        """Most recent report per market for an item, within max_age_days, highest price first."""
         cutoff = time.time() - max_age_days * 86400
+        if self.supabase:
+            try:
+                rows = self._sb("GET", params={
+                    "select": "market,price,ts", "item": f"eq.{item_key}",
+                    "ts": f"gte.{cutoff}", "order": "ts.desc", "limit": "200"})
+            except httpx.HTTPError:
+                return []
+            latest: dict[str, dict] = {}
+            for r in rows or []:
+                latest.setdefault(r["market"], {"market": r["market"], "price": r["price"], "ts": r["ts"]})
+            return sorted(latest.values(), key=lambda r: -r["price"])
         with self._conn() as c:
             rows = c.execute(
                 """SELECT market, price, ts FROM reports r
@@ -57,6 +92,28 @@ class PriceBook:
                 (item_key, cutoff),
             ).fetchall()
         return [{"market": m, "price": p, "ts": t} for m, p, t in rows]
+
+    # ---- quick views for bot commands ------------------------------------
+    def board_line(self, key: str) -> str:
+        item = self.items[key]
+        reports = self.latest_reports(key)
+        if reports:
+            best = reports[0]
+            price = f"N{best['price']:,} at {best['market']} (live)"
+        elif item.get("reference"):
+            ref = item["reference"]
+            price = f"N{ref['low']:,}-N{ref['high']:,} (reference)"
+        else:
+            price = "no data yet"
+        return f"• {item['name']} ({item['unit']}): {price}"
+
+    def market_board(self, market: str) -> list[str]:
+        lines = []
+        for key, item in self.items.items():
+            for r in self.latest_reports(key):
+                if r["market"] == market:
+                    lines.append(f"• {item['name']} ({item['unit']}): N{r['price']:,}")
+        return lines
 
     # ---- lookup --------------------------------------------------------
     def find_items(self, text: str) -> list[str]:
