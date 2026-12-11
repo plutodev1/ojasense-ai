@@ -336,3 +336,28 @@ def health():
         "telegram": bool(os.getenv("TELEGRAM_BOT_TOKEN")),
         "storage": "supabase" if book.supabase else "sqlite",
     }
+
+
+@app.get("/health/ai")
+async def health_ai():
+    """Makes one tiny AI call and reports why it fails. Never shows the key."""
+    key = os.getenv("LLM_API_KEY", "").strip()
+    if not key:
+        return {"ok": False, "problem": "LLM_API_KEY is not set"}
+    base = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").strip()
+    model = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile").strip()
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.post(f"{base}/chat/completions", headers={"Authorization": f"Bearer {key}"},
+                                  json={"model": model, "messages": [{"role": "user", "content": "Say ok"}], "max_tokens": 5})
+    except httpx.HTTPError as e:
+        return {"ok": False, "problem": f"Could not reach {base}: {type(e).__name__}"}
+    if r.status_code == 200:
+        return {"ok": True, "model": model}
+    try:
+        detail = r.json().get("error", {}).get("message", "")[:200]
+    except ValueError:
+        detail = r.text[:200]
+    return {"ok": False, "status": r.status_code, "problem": detail,
+            "key_looks_like_groq": key.startswith("gsk_"), "key_length": len(key)}
+
