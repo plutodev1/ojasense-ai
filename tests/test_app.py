@@ -160,7 +160,7 @@ def test_telegram(monkeypatch):
 
 
 def test_commands():
-    assert "/prices" in main.handle_command("/start")
+    assert "prices garri" in main.handle_command("/start")
     board = main.handle_command("/prices@OjaSenseBot")
     assert "price board" in board and "White garri" in board
     assert "Brown beans" in main.handle_command("/prices beans")
@@ -180,3 +180,17 @@ def test_agent_matching_is_forgiving(monkeypatch):
     assert main.is_agent("plutodev|12345")
     assert main.is_agent("whatsapp:+2348000000000")
     assert not main.is_agent("someone|999")
+
+
+def test_whatsapp_commands_without_slash():
+    r = client.post("/whatsapp", data={"From": "whatsapp:+2348111111111", "Body": "prices", "NumMedia": "0"})
+    assert "price board" in r.text
+    r = client.post("/whatsapp", data={"From": "whatsapp:+2348000000000", "Body": "whoami", "NumMedia": "0"})
+    assert "whatsapp:+2348000000000" in r.text
+    assert main.handle_command("price garri Mile 1 2000") is None  # agent command untouched
+
+
+def test_channels_api(monkeypatch):
+    monkeypatch.setenv("WHATSAPP_NUMBER", "+1 415 523 8886")
+    monkeypatch.setenv("WHATSAPP_JOIN_CODE", "green-mango")
+    assert client.get("/api/channels").json()["whatsapp_number"] == "14155238886"

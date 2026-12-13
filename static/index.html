@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OjaSense — Port Harcourt market prices on Telegram</title>
-<meta name="description" content="OjaSense tells farmers and traders in Port Harcourt today's food prices at Mile 1, Oil Mill, Rumuokoro, Creek Road and Choba. Ask on Telegram in Pidgin or English.">
+<title>OjaSense — Port Harcourt market prices on WhatsApp &amp; Telegram</title>
+<meta name="description" content="OjaSense tells farmers and traders in Port Harcourt today's food prices at Mile 1, Oil Mill, Rumuokoro, Creek Road and Choba. Ask on WhatsApp or Telegram in Pidgin or English.">
 <meta property="og:title" content="OjaSense — know the market price before you sell">
-<meta property="og:description" content="Daily food prices from Port Harcourt markets, on Telegram. Text or voice note, Pidgin or English.">
+<meta property="og:description" content="Daily food prices from Port Harcourt markets, on WhatsApp and Telegram. Text or voice note, Pidgin or English.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -24,7 +24,11 @@
   @media(max-width:640px){.navlinks a:not(.tgsmall){display:none}}
   .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:14px;font-weight:600;text-decoration:none;font-size:16px;border:0;cursor:pointer}
   .btn-tg{background:var(--tg);color:#fff;box-shadow:0 6px 18px rgba(34,158,217,.35)}
-  .btn-tg:hover{filter:brightness(1.05)}
+  .btn-tg:hover,.btn-wa:hover{filter:brightness(1.05)}
+  .btn-wa{background:#25d366;color:#08331a;box-shadow:0 6px 18px rgba(37,211,102,.35)}
+  .wa-only{display:none}
+  .has-wa .wa-only{display:inline-flex}
+  .has-wa p.wa-only{display:block}
   .btn-ghost{background:transparent;border:1.5px solid var(--ink)}
   .tgsmall{background:var(--tg);color:#fff!important;padding:8px 14px;border-radius:10px}
   .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:40px 0 70px}
@@ -103,17 +107,22 @@
 
   <header class="hero">
     <div>
-      <span class="kicker">🧺 Port Harcourt food markets · on Telegram</span>
+      <span class="kicker">🧺 Port Harcourt food markets · on WhatsApp &amp; Telegram</span>
       <h1>Know the market price <em>before</em> you sell.</h1>
       <p class="lead">OjaSense tells farmers, traders and food vendors what garri, rice, beans, pepper, tomatoes and palm oil are selling for today at Mile 1, Oil Mill, Rumuokoro, Creek Road and Choba. Ask in Pidgin or English, by text or voice note.</p>
       <div class="ctas">
+        <a class="btn btn-wa wa-only" data-wa href="#">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#08331a" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3z"/></svg>
+          Chat on WhatsApp
+        </a>
         <a class="btn btn-tg" href="https://t.me/OjaSenseBot">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13 1.4 11.5c-1-.3-1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z"/></svg>
           Open OjaSense on Telegram
         </a>
         <a class="btn btn-ghost" href="#try">Try it here</a>
       </div>
-      <p class="handle">Search <b>@OjaSenseBot</b> in Telegram, tap <b>Start</b>. Free.</p>
+      <p class="handle">Telegram: search <b>@OjaSenseBot</b>, tap <b>Start</b>. Free.</p>
+      <p class="handle wa-only">WhatsApp: tap the button and send the message that opens, <b data-join></b>, once. Then ask anything.</p>
     </div>
     <div class="chatcard" aria-label="Example chat">
       <div class="chathead"><i>O</i><div><b>OjaSense</b><small>example chat</small></div></div>
@@ -132,7 +141,7 @@
     <div class="grid3">
       <div class="card"><span class="num">01</span><h3>Stop selling blind</h3><p>See today's price at each market before you load the bus, and take your goods where they pay the most.</p></div>
       <div class="card"><span class="num">02</span><h3>Lose less produce</h3><p>Practical storage tips for tomatoes, pepper, cassava, garri and grains, so less of your harvest rots.</p></div>
-      <div class="card"><span class="num">03</span><h3>Talk the way you talk</h3><p>Pidgin or English, typed or voice note. No new app to learn. It's just a Telegram chat.</p></div>
+      <div class="card"><span class="num">03</span><h3>Talk the way you talk</h3><p>Pidgin or English, typed or voice note. No new app to learn. It's just a WhatsApp or Telegram chat.</p></div>
     </div>
   </section>
 
@@ -141,22 +150,22 @@
       <h2>How it works</h2>
       <p class="sub">Market agents at each market send in prices every day. OjaSense combines them with recent wholesale ranges and answers your question in seconds. If no agent has reported a price yet, it says so instead of guessing.</p>
       <div class="steps">
-        <div class="step"><b>1 · Open the bot</b><p>Tap the button or search <code>@OjaSenseBot</code> on Telegram and press Start.</p></div>
+        <div class="step"><b>1 · Open the bot</b><p>Tap <b>Chat on WhatsApp</b>, or search <code>@OjaSenseBot</code> on Telegram and press Start.</p></div>
         <div class="step"><b>2 · Ask anything</b><p>"How much be beans?" "Where I go sell pepper fast?" Type it or send a voice note.</p></div>
         <div class="step"><b>3 · Sell smarter</b><p>Get the price per market, the best place to sell, and how to store what you have left.</p></div>
       </div>
       <div class="cmds">
-        <div class="cmd"><code>/prices</code> today's price board</div>
-        <div class="cmd"><code>/prices garri</code> one item, every market</div>
-        <div class="cmd"><code>/markets</code> markets we track</div>
-        <div class="cmd"><code>/markets Mile 1</code> live prices at one market</div>
+        <div class="cmd"><code>prices</code> today's price board</div>
+        <div class="cmd"><code>prices garri</code> one item, every market</div>
+        <div class="cmd"><code>markets</code> markets we track</div>
+        <div class="cmd"><code>markets Mile 1</code> live prices at one market</div>
       </div>
     </div>
   </section>
 
   <section id="try">
     <h2>Try it right here</h2>
-    <p class="sub">This is the same assistant that runs in the Telegram bot. The board shows live agent reports where we have them, and wholesale reference ranges where we don't yet.</p>
+    <p class="sub">This is the same assistant that runs on WhatsApp and Telegram. The board shows live agent reports where we have them, and wholesale reference ranges where we don't yet.</p>
     <div class="two">
       <div class="demo">
         <div class="chathead" style="padding:14px 14px 12px;margin:0;background:#fff"><i>O</i><div><b>OjaSense</b><small>web demo</small></div></div>
@@ -180,8 +189,11 @@
 
   <section class="final">
     <h2>Check today's price in seconds.</h2>
-    <p class="sub" style="margin:0 auto 26px">Free on Telegram. Works on any phone that has Telegram.</p>
-    <a class="btn btn-tg" href="https://t.me/OjaSenseBot">Open @OjaSenseBot</a>
+    <p class="sub" style="margin:0 auto 26px">Free on WhatsApp and Telegram. Text or voice note.</p>
+    <div class="ctas" style="justify-content:center">
+      <a class="btn btn-wa wa-only" data-wa href="#">Chat on WhatsApp</a>
+      <a class="btn btn-tg" href="https://t.me/OjaSenseBot">Open @OjaSenseBot</a>
+    </div>
   </section>
 </div>
 
@@ -224,6 +236,13 @@
     }catch(e){}
   }
   loadBoard();
+  fetch('/api/channels').then(r=>r.json()).then(c=>{
+    if(!c.whatsapp_number) return;
+    const msg = c.whatsapp_join ? 'join ' + c.whatsapp_join : 'hi';
+    document.querySelectorAll('[data-wa]').forEach(a=>a.href=`https://wa.me/${c.whatsapp_number}?text=${encodeURIComponent(msg)}`);
+    document.querySelectorAll('[data-join]').forEach(b=>b.textContent='"'+msg+'"');
+    document.body.classList.add('has-wa');
+  }).catch(()=>{});
 </script>
 </body>
 </html>

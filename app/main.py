@@ -42,6 +42,9 @@ def is_agent(user_id: str) -> bool:
 
 async def handle_text(user_id: str, text: str) -> str:
     """Shared logic for Telegram, WhatsApp and the web demo."""
+    if text.strip().lower().lstrip("/") == "whoami":
+        shown = user_id.split("|")[0]
+        return f"Your agent ID: {shown}\nAgent status: {'YES ✅' if is_agent(user_id) else 'not yet'}"
     reply = handle_command(text.strip())
     if reply is not None:
         return reply
@@ -64,22 +67,26 @@ WELCOME = (
     "Ask me price of garri, rice, beans, pepper, tomatoes, palm oil and more, "
     "in Pidgin or English, by text or voice note.\n\n"
     "Commands:\n"
-    "/prices - today's price board\n"
-    "/prices garri - one item, all markets\n"
-    "/markets - markets we track\n"
-    "/markets Mile 1 - live prices at one market\n"
-    "/help - how to use OjaSense"
+    "prices - today's price board\n"
+    "prices garri - one item, all markets\n"
+    "markets - markets we track\n"
+    "markets Mile 1 - live prices at one market\n"
+    "help - how to use OjaSense\n"
+    "(On Telegram you can also tap Menu.)"
 )
 
 
 def handle_command(text: str) -> str | None:
     """Slash commands. Returns None when the text is not a known command."""
+    first = text.split(" ", 1)[0].lower()
+    if not text.startswith("/") and first in ("prices", "markets", "help", "menu", "start", "hi", "hello"):
+        text = "/" + text  # WhatsApp users rarely type slashes
     if not text.startswith("/"):
         return None
     head, _, arg = text.partition(" ")
     cmd = head.split("@")[0].lower()  # "/prices@OjaSenseBot" -> "/prices"
     arg = arg.strip()
-    if cmd in ("/start", "/help"):
+    if cmd in ("/start", "/help", "/menu", "/hi", "/hello"):
         return WELCOME
     if cmd == "/prices":
         if arg:
@@ -119,6 +126,7 @@ def twilio_signature_ok(request: Request, form: dict) -> bool:
 
 
 def twiml(message: str) -> Response:
+    message = message[:1590]  # WhatsApp via Twilio caps a message at 1600 characters
     body = f'<?xml version="1.0" encoding="UTF-8"?><Response><Message>{escape(message)}</Message></Response>'
     return Response(content=body, media_type="application/xml")
 
@@ -341,6 +349,17 @@ def prices():
     }
 
 
+@app.get("/api/channels")
+def channels():
+    """Public bot links for the website. Set in Vercel; nothing secret here."""
+    number = "".join(ch for ch in os.getenv("WHATSAPP_NUMBER", "") if ch.isdigit())
+    return {
+        "telegram": os.getenv("TELEGRAM_BOT_USERNAME", "OjaSenseBot"),
+        "whatsapp_number": number,
+        "whatsapp_join": os.getenv("WHATSAPP_JOIN_CODE", "").strip(),
+    }
+
+
 @app.get("/")
 def home_page():
     return FileResponse(ROOT / "static" / "index.html")
@@ -352,6 +371,7 @@ def health():
         "ok": True,
         "ai": bool(os.getenv("LLM_API_KEY")),
         "telegram": bool(os.getenv("TELEGRAM_BOT_TOKEN")),
+        "whatsapp_twilio": bool(os.getenv("TWILIO_ACCOUNT_SID") and os.getenv("TWILIO_AUTH_TOKEN")),
         "storage": "supabase" if book.supabase else "sqlite",
     }
 

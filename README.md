@@ -1,6 +1,6 @@
 # OjaSense AI
 
-**A Telegram market assistant for smallholder farmers and market traders in Port Harcourt.** Bot: [@OjaSenseBot](https://t.me/OjaSenseBot)
+**A WhatsApp and Telegram market assistant for smallholder farmers and market traders in Port Harcourt.** Telegram: [@OjaSenseBot](https://t.me/OjaSenseBot) · Web: [ojasense-ai.vercel.app](https://ojasense-ai.vercel.app)
 Send a voice note or text in Pidgin or English and get market prices, where to sell, and how to store produce so it doesn't spoil.
 
 Built for the Calabar Build with AI Hackathon 2026 (Tech Conference Calabar). Challenge: Solve Local Problems with AI.
@@ -94,20 +94,20 @@ On Vercel the SQLite file is temporary, so agent reports can disappear. To keep 
 
 Temporary tokens expire after about 24 hours; for the demo, create a System User token in Business Settings so it doesn't expire.
 
-## Deploy with Twilio instead (about 20 minutes)
+## WhatsApp via Twilio (no Facebook account needed)
 
-1. **Groq key:** sign up at console.groq.com, create an API key (free tier).
-2. **Push to GitHub** (new repo, upload this folder).
-3. **Render:** render.com > New > Blueprint > pick the repo. It reads `render.yaml`. Fill in `LLM_API_KEY`. You get a URL like `https://ojasense.onrender.com`. Open it: the web demo should work.
-4. **Twilio WhatsApp sandbox:** console.twilio.com > Messaging > Try it out > Send a WhatsApp message. Join the sandbox from your phone (send the join code). In *Sandbox settings*, set "When a message comes in" to `https://<your-render-url>/whatsapp` (POST).
-5. Back in Render, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `PUBLIC_BASE_URL` (your Render URL) and `AGENT_NUMBERS` (your number, e.g. `+2348012345678`).
-6. From WhatsApp: send `PRICE garri Mile 1 26000`, then ask "how much be garri?".
+The app is already on Vercel, so only Twilio needs setting up.
 
-Notes: Render's free plan sleeps after inactivity (first message can take ~50s; open the URL before demoing) and its disk resets on redeploy, so agent reports are wiped then. For production, move reports to Postgres.
+1. Sign up at twilio.com (free trial). Console > Messaging > Try it out > **Send a WhatsApp message**.
+2. Note the sandbox number (e.g. `+1 415 523 8886`) and your join code (e.g. `join green-mango`). Send that join message from your WhatsApp.
+3. **Sandbox settings** > "When a message comes in": `https://ojasense-ai.vercel.app/whatsapp`, method **POST**. Save.
+4. Vercel > Environment Variables:
+   - `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (Console home, Account Info) — needed for voice notes and signature checks
+   - `PUBLIC_BASE_URL` = `https://ojasense-ai.vercel.app`
+   - `WHATSAPP_NUMBER` = the sandbox number, `WHATSAPP_JOIN_CODE` = the two words after "join" (shows a WhatsApp button on the website)
+   - add your WhatsApp number to `AGENT_NUMBERS` (e.g. `tg:plutodev2, +2348012345678`) to post prices from WhatsApp
+5. Redeploy. Send `prices` on WhatsApp.
 
-## Roadmap
+Sandbox limits: each person sends the join message once, and the sandbox session lasts 72 hours after their last message (they re-send the join message after that). For a public launch, register a WhatsApp sender in Twilio.
 
-- Price alerts ("tell me when tomatoes pass N60k for Mile 1")
-- Buyer matching: connect farmers with restaurants and caterers
-- More languages (Ikwerre, Kalabari, Efik for Calabar)
-- Agent rewards for consistent price reporting
+On WhatsApp the commands work without a slash: `prices`, `prices garri`, `markets`, `markets Mile 1`, `help`, `whoami`.
