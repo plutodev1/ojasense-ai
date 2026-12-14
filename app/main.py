@@ -78,13 +78,19 @@ WELCOME = (
 
 def handle_command(text: str) -> str | None:
     """Slash commands. Returns None when the text is not a known command."""
-    first = text.split(" ", 1)[0].lower()
-    if not text.startswith("/") and first in ("prices", "markets", "help", "menu", "start", "hi", "hello"):
-        text = "/" + text  # WhatsApp users rarely type slashes
+    words = text.split()
+    first = words[0].lower() if words else ""
+    singular = {"price": "prices", "market": "markets"}
+    # "price" alone or "price garri" (no amount) is a question; "PRICE garri Mile 1 26000" stays an agent post
+    if not text.startswith("/") and first in singular and not (words[-1].replace(",", "").isdigit()):
+        text = "/" + singular[first] + text[len(words[0]):]
+    elif not text.startswith("/") and first in ("prices", "markets", "help", "menu", "start", "hi", "hello"):
+        text = "/" + text  # chat users rarely type slashes
     if not text.startswith("/"):
         return None
     head, _, arg = text.partition(" ")
     cmd = head.split("@")[0].lower()  # "/prices@OjaSenseBot" -> "/prices"
+    cmd = {"/price": "/prices", "/market": "/markets"}.get(cmd, cmd)
     arg = arg.strip()
     if cmd in ("/start", "/help", "/menu", "/hi", "/hello"):
         return WELCOME

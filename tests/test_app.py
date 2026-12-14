@@ -194,3 +194,10 @@ def test_channels_api(monkeypatch):
     monkeypatch.setenv("WHATSAPP_NUMBER", "+1 415 523 8886")
     monkeypatch.setenv("WHATSAPP_JOIN_CODE", "green-mango")
     assert client.get("/api/channels").json()["whatsapp_number"] == "14155238886"
+
+
+def test_singular_words():
+    assert "Markets we track" in main.handle_command("market")
+    assert "price board" in main.handle_command("price")
+    assert "White garri" in main.handle_command("price garri")
+    assert main.handle_command("PRICE garri Mile 1 26000") is None
