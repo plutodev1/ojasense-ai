@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import os
 import time
 from collections import defaultdict
@@ -405,3 +406,33 @@ async def health_ai():
     return {"ok": False, "status": r.status_code, "problem": detail,
             "key_looks_like_groq": key.startswith("gsk_"), "key_length": len(key)}
 
+
+
+@app.get("/health/db")
+def health_db():
+    """Checks the Supabase connection and says which kind of key is set. Never shows the key."""
+    url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
+    if not (url and key):
+        return {"ok": False, "problem": "SUPABASE_URL or SUPABASE_SERVICE_KEY is not set"}
+    kind = "unknown"
+    if key.startswith("sb_secret_"):
+        kind = "secret (correct)"
+    elif key.startswith("sb_publishable_"):
+        kind = "publishable (WRONG: use the secret key)"
+    elif key.startswith("eyJ"):
+        try:
+            part = key.split(".")[1]
+            role = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("role")
+        except Exception:
+            role = "?"
+        kind = f"legacy JWT, role={role}" + (" (correct)" if role == "service_role" else " (WRONG: use service_role)")
+    headers = {"apikey": key}
+    if key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {key}"
+    try:
+        r = httpx.get(f"{url}/rest/v1/reports", params={"select": "id", "limit": "1"}, headers=headers, timeout=10)
+    except httpx.HTTPError as e:
+        return {"ok": False, "key_type": kind, "problem": f"Could not reach {url}: {type(e).__name__}"}
+    return {"ok": r.status_code == 200, "key_type": kind, "status": r.status_code,
+            "url_host": url.split("//")[-1], "problem": None if r.status_code == 200 else r.text[:200]}
