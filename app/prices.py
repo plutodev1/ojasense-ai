@@ -37,8 +37,10 @@ class PriceBook:
         return bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_KEY"))
 
     def _sb(self, method: str, params: dict | None = None, json_body=None):
-        key = os.getenv("SUPABASE_SERVICE_KEY", "")
-        headers = {"apikey": key, "Authorization": f"Bearer {key}", "Prefer": "return=minimal"}
+        key = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
+        headers = {"apikey": key, "Prefer": "return=minimal"}
+        if key.startswith("eyJ"):  # legacy service_role JWT; new sb_secret_ keys go in apikey only
+            headers["Authorization"] = f"Bearer {key}"
         url = os.getenv("SUPABASE_URL", "").rstrip("/") + "/rest/v1/reports"
         r = httpx.request(method, url, params=params, json=json_body, headers=headers, timeout=10)
         r.raise_for_status()
