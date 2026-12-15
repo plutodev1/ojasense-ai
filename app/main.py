@@ -372,6 +372,11 @@ def home_page():
     return FileResponse(ROOT / "static" / "index.html")
 
 
+@app.get("/logo.png")
+def logo():
+    return FileResponse(ROOT / "static" / "logo.png", media_type="image/png")
+
+
 @app.get("/health")
 def health():
     return {

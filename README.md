@@ -1,10 +1,12 @@
+<p align="center"><img src="static/logo.png" width="120" alt="OjaSense logo"></p>
+
 # OjaSense AI
 
-**A Telegram market-price assistant for smallholder farmers, market traders and food vendors in Port Harcourt, built WhatsApp-ready.** Ask in Pidgin or English, by text or voice note, and get today's price per market, where to sell, and how to store produce so it doesn't spoil.
+**A market-price assistant for smallholder farmers, market traders and food vendors in Port Harcourt. Live on Telegram today, built ready for WhatsApp.** Ask in Pidgin or English, by text or voice note, and get today's price per market, where to sell, and how to store produce so it doesn't spoil.
 
 - **Try the bot:** [@OjaSenseBot](https://t.me/OjaSenseBot) on Telegram
 - **Website and live demo:** [ojasense-ai.vercel.app](https://ojasense-ai.vercel.app)
-- **Built for:** Calabar Build Hackathon 2026 (Tech Conference Calabar). Theme: Solve local problems with AI.
+- **Built for:** Calabar Build Hackathon 2026 (Tech Conference Calabar). Theme: Solve local problems with global solutions.
 
 ## The problem
 
@@ -25,9 +27,30 @@
 
 Prices come from **market agents**: traders or volunteers at Mile 1, Oil Mill, Rumuokoro, Creek Road and Choba who post prices from their phones. Until a market has a report, the bot uses a reference range (Lagos wholesale survey, Nov 2026) and says so. The AI is instructed never to invent prices.
 
-## Why Telegram first, not WhatsApp
+## Why Telegram first, and the path to WhatsApp
 
-OjaSense was designed for WhatsApp, because that is where our users are. During the build we found that running an official WhatsApp bot now costs money per message (Meta began charging for chatbot replies inside the 24-hour service window in October 2026) and requires a Meta business account. So we launched on Telegram, which is free, while keeping the backend WhatsApp-ready: the Meta Cloud API and Twilio webhooks are already in the code. Moving to WhatsApp is a configuration change, not a rebuild, once a sponsor or revenue covers messaging costs.
+OjaSense was designed for WhatsApp, because that is where Port Harcourt's farmers and traders already are. During the build we researched what an official WhatsApp bot takes and found two blockers for a bootstrapped project:
+
+- **It costs money per message.** Since October 2026, Meta charges for chatbot replies, including replies inside the 24-hour customer service window.
+- **It needs a verified Meta business account**, which we did not have in place for the sprint.
+
+So we launched on **Telegram, which is free**, and kept the product **WhatsApp-ready**. The Meta Cloud API and Twilio webhooks are already in the code, and every command works the same way on both. Moving to WhatsApp is a configuration change, not a rebuild.
+
+**If OjaSense wins, the prize money funds the WhatsApp launch.** Concretely:
+
+1. Register OjaSense as a business and complete Meta business verification.
+2. Get a dedicated OjaSense WhatsApp number and connect it to the existing webhook.
+3. Cover the first months of WhatsApp messaging costs, so farmers and traders pay nothing to use it.
+4. Pay a small daily stipend to market agents at Mile 1, Oil Mill, Rumuokoro, Creek Road and Choba, so prices are reported every day.
+
+## Roadmap
+
+| When | Milestone |
+|---|---|
+| Now | Live on Telegram, web demo, agent price reporting, voice notes in Pidgin and English |
+| After the hackathon | WhatsApp launch (funded by prize money), first paid market agents in Port Harcourt |
+| Next | Price trends and alerts for traders, more markets in Rivers and Cross River State |
+| Later | Paid price data for restaurants, caterers and bulk buyers to keep the service free for farmers |
 
 ## How it works
 
@@ -58,7 +81,7 @@ The sprint started on **Monday 14 December 2026, 4:00 PM WAT**. Git history show
 
 **Built during the sprint (from 14 Dec, 4 PM WAT):**
 
-- README rewritten for submission: problem, architecture, sprint log, team and AI disclosure
+- README rewritten for submission: problem, architecture, WhatsApp launch plan, roadmap, sprint log, team and AI disclosure
 
 **Built before the sprint (5–14 Dec 2026, before kickoff):**
 
