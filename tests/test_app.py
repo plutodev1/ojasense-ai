@@ -224,3 +224,21 @@ def test_command_reply_kept_for_follow_up():
     import asyncio
     asyncio.run(main.handle_text("ctx-user|2", "prices pepper"))
     assert any("pepper" in m["content"].lower() for m in main.brain.history["ctx-user|2"])
+
+
+def test_transcribe_forces_english_with_vocab(monkeypatch):
+    import asyncio
+    sent = {}
+    class FakeResp:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self): return {"text": "How much be garri for Choba?"}
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): pass
+        async def post(self, url, headers=None, files=None, data=None):
+            sent.update(data); return FakeResp()
+    monkeypatch.setattr(main.brain.__class__.__module__ and __import__("app.ai", fromlist=["httpx"]).httpx, "AsyncClient", FakeClient)
+    out = asyncio.run(main.brain.transcribe(b"x", "audio/ogg"))
+    assert out.startswith("How much") and sent["language"] == "en" and "Choba" in sent["prompt"]

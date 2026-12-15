@@ -8,6 +8,13 @@ import httpx
 
 from .prices import PriceBook
 
+# Vocabulary hint for speech-to-text: Pidgin phrases, crops and Port Harcourt markets.
+STT_PROMPT = (
+    "Nigerian Pidgin English. How much be garri for Mile 1? Wetin be the price of pepper for Choba? "
+    "Tomatoes, palm oil, beans, oloyin, yam, cassava, plantain, crayfish. Markets: Mile 1, Oil Mill, "
+    "Rumuokoro, Creek Road, Choba, Port Harcourt. Abeg, wetin, dey, na, am."
+)
+
 SYSTEM_PROMPT = """You are OjaSense, a market assistant for smallholder farmers and market traders in Port Harcourt, Rivers State, Nigeria.
 
 Rules:
@@ -45,7 +52,14 @@ class Brain:
                 f"{base}/audio/transcriptions",
                 headers={"Authorization": f"Bearer {key}"},
                 files={"file": (f"voice.{ext}", audio, content_type)},
-                data={"model": model},
+                data={
+                    "model": model,
+                    # Pidgin is English-based. Without this, Whisper guesses the language from
+                    # 2-second clips and can output Turkish or Yoruba spellings.
+                    "language": _env("STT_LANGUAGE", "en"),
+                    "temperature": "0",
+                    "prompt": STT_PROMPT,
+                },
             )
             r.raise_for_status()
             return r.json().get("text", "").strip()

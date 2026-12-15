@@ -171,6 +171,8 @@ async def whatsapp(request: Request):
         except Exception:
             return twiml("Sorry, I no fit hear that voice note. Abeg try again or type am.")
 
+    if not text and heard:
+        return twiml("I no hear am well 🙏 Abeg talk again small slow, or type am.")
     if not text:
         return twiml("Hello! I be OjaSense. Ask me price of garri, pepper, tomatoes, beans and more, or send voice note.")
 
@@ -317,7 +319,7 @@ async def tg_incoming(request: Request):
             await tg_send(chat_id, "Sorry, I no fit hear that voice note. Abeg try again or type am.")
             return {"ok": True}
     if not text:
-        await tg_send(chat_id, WELCOME)
+        await tg_send(chat_id, "I no hear am well 🙏 Abeg talk again small slow, or type am. Example: How much be garri for Mile 1?" if voice else WELCOME)
         return {"ok": True}
     sender = msg.get("from") or {}
     username = sender.get("username") or ""

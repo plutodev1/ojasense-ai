@@ -84,6 +84,7 @@ The sprint started on **Monday 14 December 2026, 4:00 PM WAT**. Git history show
 - README rewritten for submission: problem, architecture, WhatsApp launch plan, roadmap, sprint log, team and AI disclosure
 - Website updated: logo in the header and browser tab, clear "live on Telegram, WhatsApp coming soon" messaging
 - Smarter chat handling from live user testing: natural questions like "price of yam in Choba" now go to the AI (which uses the market named), follow-ups like "in Mile 1" keep the earlier context, and buyers asking "price of pepper in Mile 1" are no longer mistaken for agent price posts
+- Voice notes fixed from live testing: speech-to-text is now locked to English/Pidgin with a vocabulary hint (crops, Pidgin phrases, PH market names). Before, a 2-second note saying "Choba" came back as Turkish. Empty or unclear voice notes now get "I no hear am well, abeg talk again" instead of the welcome message
 
 **Built before the sprint (5–14 Dec 2026, before kickoff):**
 
