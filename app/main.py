@@ -53,7 +53,7 @@ async def handle_text(user_id: str, text: str) -> str:
     last = text.strip().split()[-1].replace(",", "").lstrip("N₦") if text.strip() else ""
     words = text.strip().split()
     looks_like_post = (len(words) >= 4 and words[0].lower() == "price" and last.isdigit()
-                       and int(last) >= 50 and words[1].lower() not in ("of", "for", "in", "at"))
+                       and words[1].lower() not in ("of", "for", "in", "at"))
     if looks_like_post:
         if not is_agent(user_id):
             return ("Only registered market agents can post prices. Ask me any price question instead.\n"
