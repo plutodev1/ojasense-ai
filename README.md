@@ -82,6 +82,7 @@ The sprint started on **Monday 14 December 2026, 4:00 PM WAT**. Git history show
 **Built during the sprint (from 14 Dec, 4 PM WAT):**
 
 - README rewritten for submission: problem, architecture, WhatsApp launch plan, roadmap, sprint log, team and AI disclosure
+- Website updated: logo in the header and browser tab, clear "live on Telegram, WhatsApp coming soon" messaging
 
 **Built before the sprint (5–14 Dec 2026, before kickoff):**
 
