@@ -1,44 +1,84 @@
 # OjaSense AI
 
-**A WhatsApp and Telegram market assistant for smallholder farmers and market traders in Port Harcourt.** Telegram: [@OjaSenseBot](https://t.me/OjaSenseBot) · Web: [ojasense-ai.vercel.app](https://ojasense-ai.vercel.app)
-Send a voice note or text in Pidgin or English and get market prices, where to sell, and how to store produce so it doesn't spoil.
+**A Telegram market-price assistant for smallholder farmers, market traders and food vendors in Port Harcourt, built WhatsApp-ready.** Ask in Pidgin or English, by text or voice note, and get today's price per market, where to sell, and how to store produce so it doesn't spoil.
 
-Built for the Calabar Build with AI Hackathon 2026 (Tech Conference Calabar). Challenge: Solve Local Problems with AI.
+- **Try the bot:** [@OjaSenseBot](https://t.me/OjaSenseBot) on Telegram
+- **Website and live demo:** [ojasense-ai.vercel.app](https://ojasense-ai.vercel.app)
+- **Built for:** Calabar Build Hackathon 2026 (Tech Conference Calabar). Theme: Solve local problems with AI.
 
 ## The problem
 
-- Farmers sell blind. They don't know what Mile 1 or Oil Mill is paying today, so middlemen set the price.
-- A lot of produce is lost after harvest. Tomatoes, pepper and cassava rot within days.
-- Most market tools are apps in English. Our users are on WhatsApp, often speaking Pidgin, often preferring voice.
+- **Farmers sell blind.** They don't know what Mile 1 or Oil Mill is paying today, so middlemen set the price.
+- **Produce rots after harvest.** Tomatoes, pepper and cassava spoil within days without basic storage know-how.
+- **Existing tools don't fit.** Most market tools are English-only apps. Our users chat on their phones, often in Pidgin, often by voice note.
 
 ## What it does
 
 | User sends | OjaSense replies |
 |---|---|
-| "How much be garri for market now?" | Latest price per market, or a reference range if no local report yet |
-| Voice note: "I get 3 basket tomatoes, where I go sell am fast?" | Transcribes, names the market paying most, adds a storage tip |
+| "How much be garri for market now?" | Latest price per market from local agents, or a clearly labelled reference range if no agent has reported yet |
+| Voice note: "I get 3 basket tomatoes, where I go sell am fast?" | Transcribes the voice note, names the market paying most, adds a storage tip |
 | "Pepper don dey spoil for me" | Practical fix (shade, airflow, sun-dry and sell as dried pepper) |
+| `prices` / `prices garri` | Price board for every item, or one item across all markets |
+| `markets` / `markets Mile 1` | Markets tracked, or live agent prices at one market |
 | Market agent: `PRICE garri Mile 1 26000` | Saves a live price report that every user sees |
 
-Prices come from **market agents** (traders or volunteers at Mile 1, Oil Mill, Rumuokoro, Creek Road, Choba) who post prices on WhatsApp. Until a market has a report, the bot uses a reference range (Lagos wholesale survey, Nov 2026) and says so. The AI is told never to invent prices.
+Prices come from **market agents**: traders or volunteers at Mile 1, Oil Mill, Rumuokoro, Creek Road and Choba who post prices from their phones. Until a market has a report, the bot uses a reference range (Lagos wholesale survey, Nov 2026) and says so. The AI is instructed never to invent prices.
+
+## Why Telegram first, not WhatsApp
+
+OjaSense was designed for WhatsApp, because that is where our users are. During the build we found that running an official WhatsApp bot now costs money per message (Meta began charging for chatbot replies inside the 24-hour service window in October 2026) and requires a Meta business account. So we launched on Telegram, which is free, while keeping the backend WhatsApp-ready: the Meta Cloud API and Twilio webhooks are already in the code. Moving to WhatsApp is a configuration change, not a rebuild, once a sponsor or revenue covers messaging costs.
 
 ## How it works
 
 ```
-WhatsApp (Twilio) ──> /whatsapp webhook ──> voice note? ──> Whisper (speech to text)
-                                    │
-                                    └──> PRICE command from agent? ──> SQLite price reports
-                                    │
-                                    └──> LLM (Llama 3.3 on Groq) + price data + storage tips ──> reply in Pidgin/English
+Telegram ─┐
+WhatsApp ─┼──> FastAPI on Vercel ──> voice note? ──> Whisper large-v3 (speech to text, Groq)
+Web demo ─┘          │
+                     ├──> command (prices, markets, whoami)? ──> price book
+                     ├──> PRICE post from a registered agent? ──> Supabase (Postgres)
+                     └──> question ──> gpt-oss-120b (Groq) + live prices + storage tips ──> reply in Pidgin/English
 ```
 
-- `app/main.py`: WhatsApp webhook, web demo API, price board API
-- `app/ai.py`: speech-to-text, LLM prompt, no-AI fallback so the bot never goes silent
-- `app/prices.py`: price book (seed data + live agent reports)
-- `data/prices.json`: crops, units, reference prices, storage tips
-- `static/index.html`: web demo (WhatsApp-style chat + live price board) for judges
+- `app/main.py`: Telegram, WhatsApp (Twilio and Meta) and web endpoints, commands, health checks
+- `app/ai.py`: speech-to-text, LLM prompt, and a no-AI fallback so the bot never goes silent
+- `app/prices.py`: price book (reference data + live agent reports in Supabase, SQLite locally)
+- `data/prices.json`: 15 crops, units, reference prices, storage tips
+- `static/index.html`: landing page with live demo chat and price board
+- `supabase/schema.sql`: database table for agent price reports
+- `tests/test_app.py`: automated tests (`pytest -q`)
+
+Health checks: `/health` (overall), `/health/ai` (AI key and model), `/health/db` (database connection).
 
 Any OpenAI-compatible API works. To use io.intelligence or OpenAI instead of Groq, change `LLM_BASE_URL`, `LLM_MODEL` and the key.
+
+## Hackathon sprint contributions
+
+The sprint started on **Monday 14 December 2026, 4:00 PM WAT**. Git history shows exact dates for every change.
+
+**Built during the sprint (from 14 Dec, 4 PM WAT):**
+
+- README rewritten for submission: problem, architecture, sprint log, team and AI disclosure
+
+**Built before the sprint (5–14 Dec 2026, before kickoff):**
+
+- Core assistant: price book, Pidgin/English AI replies, voice notes, no-AI fallback
+- Telegram bot with command menu, `prices` / `markets` / `help` / `whoami` commands
+- Market agent price posting with forgiving agent IDs
+- Supabase storage option, WhatsApp (Meta and Twilio) webhooks, landing page and logo
+- Health checks for AI and database, switch to gpt-oss-120b after Groq retired Llama 3.3
+
+## Team and AI disclosure
+
+**Team:** Favour Ekeleme ([PlutoDev](https://pluto-portfolio.vercel.app)), solo entry. Port Harcourt, Nigeria. Agricultural Economics graduate, University of Port Harcourt.
+
+**AI tools used:**
+
+| Tool | Purpose |
+|---|---|
+| Claude (Anthropic) | AI coding assistant: wrote and reviewed code, tests, website and docs with the founder |
+| gpt-oss-120b via Groq | In the product: answers user questions using live prices and storage tips |
+| Whisper large-v3 via Groq | In the product: turns voice notes into text |
 
 ## Run locally
 
