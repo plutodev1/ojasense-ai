@@ -201,3 +201,26 @@ def test_singular_words():
     assert "price board" in main.handle_command("price")
     assert "White garri" in main.handle_command("price garri")
     assert main.handle_command("PRICE garri Mile 1 26000") is None
+
+
+def test_natural_questions_go_to_ai():
+    assert main.handle_command("price of yam in choba") is None
+    assert main.handle_command("prices for garri at Mile 1") is None
+    assert main.handle_command("price garri") is not None
+    assert main.handle_command("markets Mile 1") is not None
+
+
+def test_non_agent_question_starting_with_price_is_not_rejected(monkeypatch):
+    import asyncio
+    async def fake_reply(user, text):
+        return "AI ANSWER"
+    monkeypatch.setattr(main.brain, "reply", fake_reply)
+    out = asyncio.run(main.handle_text("someone|1", "price of pepper in mile 1"))
+    assert out == "AI ANSWER"
+
+
+def test_command_reply_kept_for_follow_up():
+    main.handle_command  # noqa
+    import asyncio
+    asyncio.run(main.handle_text("ctx-user|2", "prices pepper"))
+    assert any("pepper" in m["content"].lower() for m in main.brain.history["ctx-user|2"])

@@ -68,6 +68,12 @@ class Brain:
         del hist[:-12]
         return answer
 
+    def remember(self, user_id: str, text: str, answer: str) -> None:
+        """Keep command replies in the conversation so follow-up questions make sense."""
+        hist = self.history.setdefault(user_id, [])
+        hist += [{"role": "user", "content": text}, {"role": "assistant", "content": answer[:800]}]
+        del hist[:-12]
+
     async def _chat(self, messages: list[dict]) -> str:
         key = _env("LLM_API_KEY")
         if not key:

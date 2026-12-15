@@ -48,8 +48,13 @@ async def handle_text(user_id: str, text: str) -> str:
         return f"Your agent ID: {shown}\nAgent status: {'YES ✅' if is_agent(user_id) else 'not yet'}"
     reply = handle_command(text.strip())
     if reply is not None:
+        brain.remember(user_id, text, reply)  # so follow-ups like "in Mile 1" have context
         return reply
-    if text.strip().lower().startswith("price "):
+    last = text.strip().split()[-1].replace(",", "").lstrip("N₦") if text.strip() else ""
+    words = text.strip().split()
+    looks_like_post = (len(words) >= 4 and words[0].lower() == "price" and last.isdigit()
+                       and int(last) >= 50 and words[1].lower() not in ("of", "for", "in", "at"))
+    if looks_like_post:
         if not is_agent(user_id):
             return ("Only registered market agents can post prices. Ask me any price question instead.\n"
                     "(Agent? Send /whoami and add that ID to AGENT_NUMBERS.)")
@@ -81,6 +86,11 @@ def handle_command(text: str) -> str | None:
     """Slash commands. Returns None when the text is not a known command."""
     words = text.split()
     first = words[0].lower() if words else ""
+    # Natural questions ("price of yam in Choba", "prices for garri at Mile 1") go to the AI,
+    # which understands the market and remembers the conversation.
+    filler = {"of", "in", "for", "at", "for", "how", "much", "be", "dey", "na", "the", "today", "now"}
+    if not text.startswith("/") and any(w.lower().strip("?.,!") in filler for w in words[1:]):
+        return None
     singular = {"price": "prices", "market": "markets"}
     # "price" alone or "price garri" (no amount) is a question; "PRICE garri Mile 1 26000" stays an agent post
     if not text.startswith("/") and first in singular and not (words[-1].replace(",", "").isdigit()):
