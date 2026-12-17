@@ -77,28 +77,79 @@ class PriceBook:
             )
 
     def latest_reports(self, item_key: str, max_age_days: int = 14) -> list[dict]:
-        """Most recent report per market for an item, within max_age_days, highest price first."""
+        """One price per market for an item: the MIDDLE (median) of all agent reports sent within
+        24 hours of that market's newest report, so one wrong post can't mislead. Cheapest first."""
         cutoff = time.time() - max_age_days * 86400
         if self.supabase:
             try:
                 rows = self._sb("GET", params={
                     "select": "market,price,ts", "item": f"eq.{item_key}",
-                    "ts": f"gte.{cutoff}", "order": "ts.desc", "limit": "200"})
+                    "ts": f"gte.{cutoff}", "order": "ts.desc", "limit": "500"}) or []
             except httpx.HTTPError:
                 return []
-            latest: dict[str, dict] = {}
-            for r in rows or []:
-                latest.setdefault(r["market"], {"market": r["market"], "price": r["price"], "ts": r["ts"]})
-            return sorted(latest.values(), key=lambda r: -r["price"])
-        with self._conn() as c:
-            rows = c.execute(
-                """SELECT market, price, ts FROM reports r
-                   WHERE item=? AND ts>=? AND ts=(SELECT MAX(ts) FROM reports
-                        WHERE item=r.item AND market=r.market)
-                   ORDER BY price DESC""",
-                (item_key, cutoff),
-            ).fetchall()
-        return [{"market": m, "price": p, "ts": t} for m, p, t in rows]
+        else:
+            with self._conn() as c:
+                rows = [{"market": m, "price": p, "ts": t} for m, p, t in c.execute(
+                    "SELECT market, price, ts FROM reports WHERE item=? AND ts>=? ORDER BY ts DESC",
+                    (item_key, cutoff)).fetchall()]
+        by_market: dict[str, list[dict]] = {}
+        for r in rows:
+            by_market.setdefault(r["market"], []).append(r)
+        out = []
+        for market, rs in by_market.items():
+            newest = rs[0]["ts"]
+            recent = sorted(r["price"] for r in rs if newest - r["ts"] <= 86400)
+            mid = recent[len(recent) // 2] if len(recent) % 2 else (recent[len(recent) // 2 - 1] + recent[len(recent) // 2]) // 2
+            out.append({"market": market, "price": mid, "ts": newest, "reports": len(recent)})
+        return sorted(out, key=lambda r: r["price"])
+
+    def is_outlier(self, item_key: str, price: int) -> bool:
+        """True when a posted price is far outside the reference range (likely a typo)."""
+        ref = self.items[item_key].get("reference")
+        return bool(ref) and (price < ref["low"] * 0.4 or price > ref["high"] * 2.5)
+
+    def compare(self, key: str) -> str:
+        """All markets side by side for one item, cheapest first, with the saving."""
+        item = self.items[key]
+        reports = self.latest_reports(key)
+        ref = item.get("reference")
+        if not reports:
+            msg = f"⚖️ {item['name']} ({item['unit']}): no live market prices yet."
+            if ref:
+                msg += f"\nReference: N{ref['low']:,}-N{ref['high']:,} ({ref['source']})."
+            return msg + "\nMarket agents post prices daily; check again soon."
+        lines = [f"⚖️ {item['name']} ({item['unit']}), cheapest first:"]
+        for i, r in enumerate(reports):
+            age = int((time.time() - r["ts"]) // 86400)
+            when = "today" if age == 0 else f"{age}d ago"
+            tag = (" ✅ cheapest" if i == 0 else " 💰 pays most" if i == len(reports) - 1 else "") if len(reports) > 1 else ""
+            lines.append(f"{i + 1}. {r['market']}: N{r['price']:,} ({when}){tag}")
+        if len(reports) > 1:
+            gap = reports[-1]["price"] - reports[0]["price"]
+            lines.append(f"\nBuying? {reports[0]['market']} is N{gap:,} cheaper than {reports[-1]['market']}."
+                         f"\nSelling? {reports[-1]['market']} pays N{gap:,} more than {reports[0]['market']}.")
+        missing = [m for m in self.markets if m not in {r['market'] for r in reports}]
+        if missing:
+            lines.append("No report yet: " + ", ".join(missing) + ".")
+        return "\n".join(lines)
+
+    def pool(self) -> str:
+        """Price pool: cheapest market for every item that has live prices."""
+        live, rest = [], []
+        for key, item in self.items.items():
+            reports = self.latest_reports(key)
+            if reports:
+                best = reports[0]
+                spread = f" (up to N{reports[-1]['price']:,} at {reports[-1]['market']})" if len(reports) > 1 else ""
+                live.append(f"• {item['name']}: N{best['price']:,} at {best['market']}{spread}")
+            else:
+                rest.append(item["name"])
+        out = ["🧺 OjaSense price pool: cheapest market today"]
+        out += live or ["No live market prices yet."]
+        if rest:
+            out.append("\nNo live price yet: " + ", ".join(rest) + ". Ask me for a reference range.")
+        out.append("\nFor one item, every market: compare garri")
+        return "\n".join(out)
 
     # ---- usage tracking (no message text, no phone numbers or usernames) ---
     def log_event(self, channel: str, user_hash: str, kind: str, item: str | None = None) -> None:
@@ -132,7 +183,7 @@ class PriceBook:
         reports = self.latest_reports(key)
         if reports:
             best = reports[0]
-            price = f"N{best['price']:,} at {best['market']} (live)"
+            price = f"N{best['price']:,} at {best['market']} (live, cheapest)" if len(reports) > 1 else f"N{best['price']:,} at {best['market']} (live)"
         elif item.get("reference"):
             ref = item["reference"]
             price = f"N{ref['low']:,}-N{ref['high']:,} (reference)"
@@ -180,6 +231,8 @@ class PriceBook:
                 age = int((time.time() - r["ts"]) // 86400)
                 when = "today" if age == 0 else f"{age}d ago"
                 lines.append(f"  - {r['market']}: N{r['price']:,} (reported {when})")
+            if len(reports) > 1:
+                lines.append(f"  - Cheapest: {reports[0]['market']}, N{reports[-1]['price'] - reports[0]['price']:,} less than {reports[-1]['market']}")
         ref = item.get("reference")
         if ref:
             lines.append(f"  - Reference range: N{ref['low']:,}-N{ref['high']:,} ({ref['source']})")

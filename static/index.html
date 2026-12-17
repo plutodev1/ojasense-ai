@@ -160,6 +160,8 @@
         <div class="cmd"><code>prices garri</code> one item, every market</div>
         <div class="cmd"><code>markets</code> markets we track</div>
         <div class="cmd"><code>markets Mile 1</code> live prices at one market</div>
+        <div class="cmd"><code>compare garri</code> every market side by side, cheapest first</div>
+        <div class="cmd"><code>compare</code> price pool: cheapest market for everything</div>
       </div>
     </div>
   </section>
@@ -176,7 +178,7 @@
       </div>
       <aside class="board">
         <h3>Price board</h3>
-        <p class="note"><span class="live">LIVE</span> = reported by a PH market agent in the last 2 weeks. Otherwise a recent wholesale reference range.</p>
+        <p class="note"><span class="live">LIVE</span> = reported by a PH market agent in the last 2 weeks, cheapest to dearest market. Otherwise a reference range from a recent market survey.</p>
         <table id="board"><tr><td class="u">Loading prices…</td></tr></table>
       </aside>
     </div>
@@ -230,7 +232,8 @@
       const data=await (await fetch('/api/prices')).json();
       document.getElementById('board').innerHTML=Object.values(data).map(i=>{
         let price='<span class="u">no data yet</span>';
-        if(i.reports.length){const b=i.reports[0];price=`${naira(b.price)}<br><span class="live">LIVE · ${b.market}</span>`;}
+        if(i.reports.length>1){const lo=i.reports[0],hi=i.reports[i.reports.length-1];price=`${naira(lo.price)}–${naira(hi.price)}<br><span class="live">LIVE · cheapest ${lo.market}</span>`;}
+        else if(i.reports.length){const b=i.reports[0];price=`${naira(b.price)}<br><span class="live">LIVE · ${b.market}</span>`;}
         else if(i.reference)price=`${naira(i.reference.low)}–${naira(i.reference.high)}`;
         return `<tr><td>${i.name}<br><span class="u">per ${i.unit}</span></td><td class="p">${price}</td></tr>`;
       }).join('');

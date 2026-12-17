@@ -22,7 +22,8 @@ Rules:
 - Keep replies short for chat: max 80 words, plain text, no markdown, no tables.
 - The city is always spelled Port Harcourt (or PH). Never write "Port Harbor".
 - Use ONLY the price data below. Never invent prices. If a market has no report, say so.
-- Live market reports (with a market name) are more reliable than the reference range. The reference range is from Lagos wholesale markets, so tell the user PH prices can differ.
+- Live market reports (with a market name) are more reliable than the reference range. Each reference range names its source: a Port Harcourt survey or Lagos wholesale markets. If it is Lagos, tell the user PH prices can differ.
+- When several markets have live prices: a SELLER (farmer, trader with goods) should go where the price is HIGHEST; a BUYER should go where it is CHEAPEST. Work out which they are and name that market and the difference in naira.
 - When the user asks where/when to sell: compare markets with reports, name the highest, and mention the season note if relevant.
 - When produce can spoil, add one practical storage tip.
 - If the question is not about farming, food prices, selling or storage, politely say you only help with market prices and produce.
@@ -121,11 +122,15 @@ class Brain:
             item = self.book.items[key]
             reports = self.book.latest_reports(key)
             if reports:
-                best = reports[0]
-                out.append(f"{item['name']}: best price now na {best['market']}, N{best['price']:,} per {item['unit']}.")
+                low, high = reports[0], reports[-1]
+                if len(reports) > 1:
+                    out.append(f"{item['name']} per {item['unit']}: if you dey sell, {high['market']} dey pay pass "
+                               f"(N{high['price']:,}). If you dey buy, {low['market']} cheap pass (N{low['price']:,}).")
+                else:
+                    out.append(f"{item['name']}: N{low['price']:,} per {item['unit']} for {low['market']} (live).")
             elif item.get("reference"):
                 ref = item["reference"]
-                out.append(f"{item['name']}: about N{ref['low']:,}-N{ref['high']:,} per {item['unit']} (Lagos reference, PH fit differ).")
+                out.append(f"{item['name']}: about N{ref['low']:,}-N{ref['high']:,} per {item['unit']} ({ref['source']}).")
             else:
                 out.append(f"{item['name']}: I never get price for am yet.")
             out.append(f"Tip: {item['storage']}")

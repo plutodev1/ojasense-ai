@@ -95,6 +95,14 @@ The sprint started on **Monday 14 December 2026, 4:00 PM WAT**. Git history show
 - Supabase storage option, WhatsApp (Meta and Twilio) webhooks, landing page and logo
 - Health checks for AI and database, switch to gpt-oss-120b after Groq retired Llama 3.3
 
+## After the sprint (17 Dec 2026 onward, not part of the judged sprint work)
+
+- Market comparison: `compare garri` lists every market cheapest first, with the saving for buyers and the extra for sellers; `compare` gives a price pool across all items
+- Several agents at one market: the bot uses the middle (median) price from the last 24 hours, so one wrong post can't mislead
+- Odd-price check: a post far outside the normal range must be confirmed with `!`
+- Reference prices for pepper, eggs, foreign rice and onions now come from a Port Harcourt survey (Mile One Market, Nov 2026)
+- Anonymous usage tracking and a `/stats` page (no message text, names or numbers stored)
+
 ## Team and AI disclosure
 
 **Team:** Favour Ekeleme ([PlutoDev](https://pluto-portfolio.vercel.app)), solo entry. Port Harcourt, Nigeria. Agricultural Economics graduate, University of Port Harcourt.
@@ -138,6 +146,8 @@ To let yourself post prices from Telegram, add `tg:<your_telegram_username>` to 
 | `/prices garri` | One item across all markets, plus storage tip |
 | `/markets` | Markets tracked |
 | `/markets Mile 1` | Live agent prices at one market |
+| `/compare garri` | Every market side by side: cheapest for buyers, highest for sellers |
+| `/compare` | Price pool: cheapest market for every item with live prices |
 | `/help` | How to use the bot |
 | `PRICE garri Mile 1 26000` | Agents only: post a live price |
 

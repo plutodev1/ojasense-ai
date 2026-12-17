@@ -73,6 +73,9 @@ async def _respond(user_id: str, text: str) -> tuple[str, str]:
     if reply is not None:
         brain.remember(user_id, text, reply)  # so follow-ups like "in Mile 1" have context
         return reply, "command"
+    force = text.strip().endswith("!")
+    if force:
+        text = text.strip().rstrip("!").strip()
     last = text.strip().split()[-1].replace(",", "").lstrip("N₦") if text.strip() else ""
     words = text.strip().split()
     looks_like_post = (len(words) >= 4 and words[0].lower() == "price" and last.isdigit()
@@ -86,6 +89,11 @@ async def _respond(user_id: str, text: str) -> tuple[str, str]:
             return parsed, "agent_post_error"
         if parsed:
             item, market, amount = parsed
+            ref = book.items[item].get("reference")
+            if not force and book.is_outlier(item, amount):
+                return (f"N{amount:,} for {book.items[item]['name']} looks far from normal "
+                        f"(about N{ref['low']:,}-N{ref['high']:,} per {book.items[item]['unit']}). "
+                        f"If it's correct, send it again with ! at the end: PRICE {text.split(None, 1)[1]}!"), "agent_post_check"
             book.add_report(item, market, amount, reporter=user_id)
             return f"Saved: {book.items[item]['name']} at {market} = N{amount:,}. Thank you!", "agent_post"
     return await brain.reply(user_id, text), "question"
@@ -100,6 +108,8 @@ WELCOME = (
     "prices garri - one item, all markets\n"
     "markets - markets we track\n"
     "markets Mile 1 - live prices at one market\n"
+    "compare garri - every market side by side, cheapest first\n"
+    "compare - price pool: cheapest market for everything\n"
     "help - how to use OjaSense\n"
     "(On Telegram you can also tap Menu.)"
 )
@@ -116,18 +126,28 @@ def handle_command(text: str) -> str | None:
         return None
     singular = {"price": "prices", "market": "markets"}
     # "price" alone or "price garri" (no amount) is a question; "PRICE garri Mile 1 26000" stays an agent post
-    if not text.startswith("/") and first in singular and not (words[-1].replace(",", "").isdigit()):
+    if not text.startswith("/") and first in singular and not (words[-1].replace(",", "").rstrip("!").isdigit()):
         text = "/" + singular[first] + text[len(words[0]):]
-    elif not text.startswith("/") and first in ("prices", "markets", "help", "menu", "start", "hi", "hello"):
+    elif not text.startswith("/") and first in ("prices", "markets", "help", "menu", "start", "hi", "hello",
+                                                  "compare", "cheapest", "pool"):
         text = "/" + text  # chat users rarely type slashes
     if not text.startswith("/"):
         return None
     head, _, arg = text.partition(" ")
     cmd = head.split("@")[0].lower()  # "/prices@OjaSenseBot" -> "/prices"
-    cmd = {"/price": "/prices", "/market": "/markets"}.get(cmd, cmd)
+    cmd = {"/price": "/prices", "/market": "/markets", "/cheapest": "/compare"}.get(cmd, cmd)
     arg = arg.strip()
     if cmd in ("/start", "/help", "/menu", "/hi", "/hello"):
         return WELCOME
+    if cmd == "/compare":
+        if not arg:
+            return book.pool()
+        keys = book.find_items(arg)
+        if not keys:
+            return "I no know that item yet. Try: compare garri, compare pepper, compare rice"
+        return "\n\n".join(book.compare(k) for k in keys)
+    if cmd == "/pool":
+        return book.pool()
     if cmd == "/prices":
         if arg:
             keys = book.find_items(arg)
@@ -295,6 +315,7 @@ async def tg_send(chat_id: int, text: str) -> None:
 TG_COMMANDS = [
     {"command": "prices", "description": "Today's price board (or /prices garri)"},
     {"command": "markets", "description": "Markets we track (or /markets Mile 1)"},
+    {"command": "compare", "description": "Cheapest market for everything (or /compare garri)"},
     {"command": "help", "description": "How to use OjaSense"},
 ]
 TG_ABOUT = "Daily food prices from Port Harcourt markets. Ask in Pidgin or English, by text or voice note."

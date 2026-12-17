@@ -45,7 +45,7 @@ def test_agent_price_report_then_live_answer():
     r = client.post("/api/chat", json={"session": "t", "message": "where I go sell garri?"})
     assert "Mile 1" in r.json()["reply"] and "29,500" in r.json()["reply"]
     reports = client.get("/api/prices").json()["garri-white"]["reports"]
-    assert [x["market"] for x in reports] == ["Mile 1", "Oil Mill"]
+    assert [x["market"] for x in reports] == ["Oil Mill", "Mile 1"]  # cheapest first
 
 
 def test_non_agent_cannot_post_price():
@@ -254,3 +254,21 @@ def test_usage_tracking_and_stats():
     assert "White garri" in st["top_items"] or "Yellow garri" in st["top_items"]
     assert main.channel_of("whatsapp:+234") == "whatsapp" and main.channel_of("web:x") == "web"
     assert "777" not in main.user_hash("trackme|777")
+
+
+def test_compare_median_and_outlier(monkeypatch):
+    import asyncio
+    monkeypatch.setenv("AGENT_NUMBERS", "tg:cmpagent")
+    b = main.book
+    b.add_report("maize", "Mile 1", 58000, "a"); b.add_report("maize", "Mile 1", 60000, "b"); b.add_report("maize", "Mile 1", 90000, "c")
+    b.add_report("maize", "Choba", 52000, "a")
+    reps = b.latest_reports("maize")
+    assert reps[0]["market"] == "Choba" and [r for r in reps if r["market"] == "Mile 1"][0]["price"] == 60000
+    out = main.handle_command("compare maize")
+    assert "✅ cheapest" in out and "💰 pays most" in out and "N8,000 cheaper" in out
+    assert "price pool" in main.handle_command("compare")
+    # outlier needs confirmation, then saves with "!"
+    msg = asyncio.run(main.handle_text("cmpagent|9", "PRICE garri Mile 1 500000"))
+    assert "looks far from normal" in msg
+    ok = asyncio.run(main.handle_text("cmpagent|9", "PRICE garri Mile 1 500000!"))
+    assert ok.startswith("Saved")
