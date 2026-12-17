@@ -242,3 +242,15 @@ def test_transcribe_forces_english_with_vocab(monkeypatch):
     monkeypatch.setattr(main.brain.__class__.__module__ and __import__("app.ai", fromlist=["httpx"]).httpx, "AsyncClient", FakeClient)
     out = asyncio.run(main.brain.transcribe(b"x", "audio/ogg"))
     assert out.startswith("How much") and sent["language"] == "en" and "Choba" in sent["prompt"]
+
+
+def test_usage_tracking_and_stats():
+    import asyncio
+    before = client.get("/stats").json()["messages"]
+    asyncio.run(main.handle_text("trackme|777", "prices garri"))
+    st = client.get("/stats").json()
+    assert st["messages"] == before + 1
+    assert st["by_kind"].get("command", 0) >= 1
+    assert "White garri" in st["top_items"] or "Yellow garri" in st["top_items"]
+    assert main.channel_of("whatsapp:+234") == "whatsapp" and main.channel_of("web:x") == "web"
+    assert "777" not in main.user_hash("trackme|777")

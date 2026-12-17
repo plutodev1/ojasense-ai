@@ -36,12 +36,12 @@ class PriceBook:
     def supabase(self) -> bool:
         return bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_KEY"))
 
-    def _sb(self, method: str, params: dict | None = None, json_body=None):
+    def _sb(self, method: str, params: dict | None = None, json_body=None, table: str = "reports"):
         key = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
         headers = {"apikey": key, "Prefer": "return=minimal"}
         if key.startswith("eyJ"):  # legacy service_role JWT; new sb_secret_ keys go in apikey only
             headers["Authorization"] = f"Bearer {key}"
-        url = os.getenv("SUPABASE_URL", "").rstrip("/") + "/rest/v1/reports"
+        url = os.getenv("SUPABASE_URL", "").rstrip("/") + "/rest/v1/" + table
         r = httpx.request(method, url, params=params, json=json_body, headers=headers, timeout=10)
         r.raise_for_status()
         return r.json() if r.content else None
@@ -58,6 +58,11 @@ class PriceBook:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     item TEXT NOT NULL, market TEXT NOT NULL,
                     price INTEGER NOT NULL, reporter TEXT, ts REAL NOT NULL)"""
+            )
+            c.execute(
+                """CREATE TABLE IF NOT EXISTS events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, channel TEXT NOT NULL,
+                    user_hash TEXT NOT NULL, kind TEXT NOT NULL, item TEXT)"""
             )
 
     def add_report(self, item_key: str, market: str, price: int, reporter: str = "") -> None:
@@ -94,6 +99,32 @@ class PriceBook:
                 (item_key, cutoff),
             ).fetchall()
         return [{"market": m, "price": p, "ts": t} for m, p, t in rows]
+
+    # ---- usage tracking (no message text, no phone numbers or usernames) ---
+    def log_event(self, channel: str, user_hash: str, kind: str, item: str | None = None) -> None:
+        row = {"ts": time.time(), "channel": channel, "user_hash": user_hash, "kind": kind, "item": item}
+        try:
+            if self.supabase:
+                self._sb("POST", json_body=row, table="events")
+                return
+            with self._conn() as c:
+                c.execute("INSERT INTO events (ts, channel, user_hash, kind, item) VALUES (?,?,?,?,?)",
+                          (row["ts"], channel, user_hash, kind, item))
+        except Exception:
+            pass  # tracking must never break a reply
+
+    def events_since(self, cutoff: float) -> list[dict]:
+        if self.supabase:
+            try:
+                return self._sb("GET", params={"select": "ts,channel,user_hash,kind,item",
+                                               "ts": f"gte.{cutoff}", "order": "ts.asc", "limit": "20000"},
+                                table="events") or []
+            except httpx.HTTPError:
+                return []
+        with self._conn() as c:
+            rows = c.execute("SELECT ts, channel, user_hash, kind, item FROM events WHERE ts>=? ORDER BY ts",
+                             (cutoff,)).fetchall()
+        return [dict(zip(("ts", "channel", "user_hash", "kind", "item"), r)) for r in rows]
 
     # ---- quick views for bot commands ------------------------------------
     def board_line(self, key: str) -> str:

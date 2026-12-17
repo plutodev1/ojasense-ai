@@ -41,15 +41,38 @@ def is_agent(user_id: str) -> bool:
     return bool(ids & agent_numbers())
 
 
-async def handle_text(user_id: str, text: str) -> str:
-    """Shared logic for Telegram, WhatsApp and the web demo."""
+def channel_of(user_id: str) -> str:
+    if user_id.startswith("web:"):
+        return "web"
+    if user_id.startswith("whatsapp:") or user_id.startswith("+"):
+        return "whatsapp"
+    return "telegram"
+
+
+def user_hash(user_id: str) -> str:
+    """Anonymous, stable id per user, so we can count people without storing who they are."""
+    key = user_id.split("|")[-1]  # Telegram: numeric id, stable even if the username changes
+    salt = os.getenv("STATS_SALT", "ojasense")
+    return hashlib.sha256(f"{salt}:{key}".encode()).hexdigest()[:16]
+
+
+async def handle_text(user_id: str, text: str, voice: bool = False) -> str:
+    """Shared logic for Telegram, WhatsApp and the web demo, plus anonymous usage tracking."""
+    reply, kind = await _respond(user_id, text)
+    items = book.find_items(text) if text else []
+    book.log_event(channel_of(user_id), user_hash(user_id), "voice" if voice and kind == "question" else kind,
+                   items[0] if items else None)
+    return reply
+
+
+async def _respond(user_id: str, text: str) -> tuple[str, str]:
     if text.strip().lower().lstrip("/") == "whoami":
         shown = user_id.split("|")[0]
-        return f"Your agent ID: {shown}\nAgent status: {'YES ✅' if is_agent(user_id) else 'not yet'}"
+        return f"Your agent ID: {shown}\nAgent status: {'YES ✅' if is_agent(user_id) else 'not yet'}", "whoami"
     reply = handle_command(text.strip())
     if reply is not None:
         brain.remember(user_id, text, reply)  # so follow-ups like "in Mile 1" have context
-        return reply
+        return reply, "command"
     last = text.strip().split()[-1].replace(",", "").lstrip("N₦") if text.strip() else ""
     words = text.strip().split()
     looks_like_post = (len(words) >= 4 and words[0].lower() == "price" and last.isdigit()
@@ -57,15 +80,15 @@ async def handle_text(user_id: str, text: str) -> str:
     if looks_like_post:
         if not is_agent(user_id):
             return ("Only registered market agents can post prices. Ask me any price question instead.\n"
-                    "(Agent? Send /whoami and add that ID to AGENT_NUMBERS.)")
+                    "(Agent? Send /whoami and add that ID to AGENT_NUMBERS.)"), "blocked_post"
         parsed = parse_price_command(text, book)
         if isinstance(parsed, str):
-            return parsed
+            return parsed, "agent_post_error"
         if parsed:
             item, market, amount = parsed
             book.add_report(item, market, amount, reporter=user_id)
-            return f"Saved: {book.items[item]['name']} at {market} = N{amount:,}. Thank you!"
-    return await brain.reply(user_id, text)
+            return f"Saved: {book.items[item]['name']} at {market} = N{amount:,}. Thank you!", "agent_post"
+    return await brain.reply(user_id, text), "question"
 
 
 WELCOME = (
@@ -327,8 +350,9 @@ async def tg_incoming(request: Request):
     if text.split("@")[0].strip().lower() == "/whoami":
         await tg_send(chat_id, f"Your agent ID: tg:{username or sender.get('id') or chat_id}\n"
                                f"Agent status: {'YES ✅' if is_agent(user) else 'not yet'}")
+        book.log_event("telegram", user_hash(user), "whoami")
         return {"ok": True}
-    await tg_send(chat_id, heard + await handle_text(user, text))
+    await tg_send(chat_id, heard + await handle_text(user, text, voice=bool(voice)))
     return {"ok": True}
 
 
@@ -353,6 +377,34 @@ async def chat(body: ChatIn, request: Request):
     if not msg:
         raise HTTPException(status_code=400, detail="Empty message")
     return {"reply": await handle_text(f"web:{body.session[:40]}", msg)}
+
+
+@app.get("/stats")
+def stats(days: int = 30):
+    """Anonymous usage totals. No message text, names or numbers are stored."""
+    days = max(1, min(days, 365))
+    events = book.events_since(time.time() - days * 86400)
+    by = lambda key: dict(sorted(((k, sum(1 for e in events if e[key] == k)) for k in {e[key] for e in events}),
+                                 key=lambda kv: -kv[1]))
+    per_day: dict[str, int] = {}
+    users_per_day: dict[str, set] = {}
+    for e in events:
+        d = time.strftime("%Y-%m-%d", time.gmtime(e["ts"] + 3600))  # WAT
+        per_day[d] = per_day.get(d, 0) + 1
+        users_per_day.setdefault(d, set()).add(e["user_hash"])
+    items = [e["item"] for e in events if e["item"]]
+    top_items = sorted(((book.items[i]["name"] if i in book.items else i, items.count(i)) for i in set(items)),
+                       key=lambda kv: -kv[1])[:10]
+    return {
+        "period_days": days,
+        "messages": len(events),
+        "unique_users": len({e["user_hash"] for e in events}),
+        "by_channel": by("channel"),
+        "by_kind": by("kind"),
+        "top_items": dict(top_items),
+        "daily": {d: {"messages": per_day[d], "users": len(users_per_day[d])} for d in sorted(per_day)},
+        "storage": "supabase" if book.supabase else "sqlite",
+    }
 
 
 @app.get("/api/prices")
