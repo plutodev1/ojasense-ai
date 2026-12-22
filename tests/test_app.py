@@ -272,3 +272,44 @@ def test_compare_median_and_outlier(monkeypatch):
     assert "looks far from normal" in msg
     ok = asyncio.run(main.handle_text("cmpagent|9", "PRICE garri Mile 1 500000!"))
     assert ok.startswith("Saved")
+
+
+def test_agent_invite_join_stall_stats_leaderboard(monkeypatch):
+    monkeypatch.setenv("ADMIN_IDS", "boss")
+    admin = "boss|111"
+    # strangers can't make codes
+    assert main.agent_command("someone|222", "/newcode trader Choba") is None
+    reply, _ = main.agent_command(admin, "/newcode trader Choba")
+    code = [w for w in reply.split() if w.startswith("OJA-")][0]
+    trader = "mama|333"
+    assert not main.is_agent(trader)
+    reply, kind = main.agent_command(trader, f"JOIN {code}")
+    assert kind == "agent_join" and "founding agent" in reply
+    ref = reply.split("start=")[1].split()[0]
+    assert ref.startswith("CHOBA")
+    assert main.is_agent(trader)
+    # a code works once
+    assert "already been used" in main.agent_command("other|444", f"join {code}")[0]
+    assert "Saved" in main.agent_command(trader, "STALL Mama Ngozi, Choba market, row 3")[0]
+    # posts count, and buyers see the stall
+    import asyncio
+    out = asyncio.run(main.handle_text(trader, "PRICE beans Choba 70000"))
+    assert "Saved" in out
+    assert "Mama Ngozi, Choba market, row 3" in main.book.compare("beans-brown")
+    stats = main.agent_command(trader, "/mystats")[0]
+    assert "Prices posted: 1 this week" in stats and f"start={ref}" in stats
+    # referral: a new person opens the agent's link
+    asyncio.run(main.handle_text("newbie|666", f"/start {ref}"))
+    assert "New users you brought: 1 this week" in main.agent_command(trader, "mystats")[0]
+    # the same person again, or the agent themself, doesn't count twice
+    asyncio.run(main.handle_text("newbie|666", f"/start {ref}"))
+    asyncio.run(main.handle_text(trader, f"/start {ref}"))
+    assert "New users you brought: 1 this week" in main.agent_command(trader, "mystats")[0]
+    board = main.agent_command("anyone|777", "leaderboard")[0]
+    assert "Mama Ngozi" in board and ": 1" in board
+    assert "1 agents" in main.agent_command(admin, "/agents")[0]
+
+
+def test_join_needs_valid_code():
+    assert "not correct" in main.agent_command("x|1", "JOIN OJA-ZZZZZ")[0]
+    assert main.agent_command("x|1", "join us for food") is None

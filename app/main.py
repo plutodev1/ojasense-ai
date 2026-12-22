@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from .agents import Agents, is_admin
 from .ai import Brain
 from .prices import PriceBook, parse_price_command
 
@@ -23,6 +24,8 @@ ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="OjaSense AI")
 book = PriceBook()
 brain = Brain(book)
+agents = Agents(book)
+book.stall_lookup = agents.stalls_for
 
 
 def _agent_key(value: str) -> str:
@@ -38,7 +41,12 @@ def agent_numbers() -> set[str]:
 
 def is_agent(user_id: str) -> bool:
     ids = {_agent_key(part) for part in user_id.split("|")}
-    return bool(ids & agent_numbers())
+    if ids & agent_numbers():
+        return True
+    try:
+        return agents.get(user_id) is not None  # joined with an invite code
+    except Exception:
+        return False
 
 
 def channel_of(user_id: str) -> str:
@@ -69,6 +77,9 @@ async def _respond(user_id: str, text: str) -> tuple[str, str]:
     if text.strip().lower().lstrip("/") == "whoami":
         shown = user_id.split("|")[0]
         return f"Your agent ID: {shown}\nAgent status: {'YES ✅' if is_agent(user_id) else 'not yet'}", "whoami"
+    agent_reply = agent_command(user_id, text.strip())
+    if agent_reply is not None:
+        return agent_reply
     reply = handle_command(text.strip())
     if reply is not None:
         brain.remember(user_id, text, reply)  # so follow-ups like "in Mile 1" have context
@@ -83,7 +94,7 @@ async def _respond(user_id: str, text: str) -> tuple[str, str]:
     if looks_like_post:
         if not is_agent(user_id):
             return ("Only registered market agents can post prices. Ask me any price question instead.\n"
-                    "(Agent? Send /whoami and add that ID to AGENT_NUMBERS.)"), "blocked_post"
+                    "Market trader or student? Get an agent code from Favour, then send: JOIN OJA-XXXXX"), "blocked_post"
         parsed = parse_price_command(text, book)
         if isinstance(parsed, str):
             return parsed, "agent_post_error"
@@ -111,8 +122,43 @@ WELCOME = (
     "compare garri - every market side by side, cheapest first\n"
     "compare - price pool: cheapest market for everything\n"
     "help - how to use OjaSense\n"
-    "(On Telegram you can also tap Menu.)"
+    "(On Telegram you can also tap Menu.)\n\n"
+    "Market trader? Post your prices and OjaSense sends buyers to your stall. Got an agent code? Send: JOIN OJA-XXXXX"
 )
+
+
+def agent_command(user_id: str, text: str) -> tuple[str, str] | None:
+    """Agent sign-up, stall listing, stats, leaderboard, invite links and admin codes."""
+    words = text.split()
+    if not words:
+        return None
+    first = words[0].lower().lstrip("/").split("@")[0]
+    rest = text[len(words[0]):].strip()
+    if first == "start" and rest:  # t.me/OjaSenseBot?start=CHOBA123 (an agent's invite link)
+        try:
+            agents.record_referral(rest.split()[0], user_hash(user_id), user_id)
+        except Exception:
+            pass
+        return WELCOME, "referral"
+    if first == "join" and len(words) == 2 and words[1].upper().startswith("OJA-"):
+        username = user_id.split("|")[0] if "|" in user_id else ""
+        return agents.join(user_id, username, words[1]), "agent_join"
+    if first == "stall":
+        return agents.set_stall(user_id, rest), "agent_stall"
+    if first in ("mystats", "stats", "myweek"):
+        return agents.mystats(user_id), "agent_stats"
+    if first in ("leaderboard", "top"):
+        return agents.leaderboard(), "leaderboard"
+    if first == "newcode" and is_admin(user_id):
+        kind = "student" if words[1:2] and words[1].lower().startswith("stud") else "trader"
+        market = book.find_market(" ".join(words[2:]) if len(words) > 2 else "")
+        n = int(words[-1]) if words[-1].isdigit() and len(words) > 1 else 1
+        codes = [agents.new_invite(kind, market) for _ in range(max(1, min(n, 20)))]
+        return (f"New {kind} code{'s' if len(codes) > 1 else ''}{' for ' + market if market else ''} (one person each):\n"
+                + "\n".join(codes) + "\n\nThey send: JOIN " + codes[0]), "admin"
+    if first == "agents" and is_admin(user_id):
+        return agents.admin_list(), "admin"
+    return None
 
 
 def handle_command(text: str) -> str | None:
@@ -316,6 +362,8 @@ TG_COMMANDS = [
     {"command": "prices", "description": "Today's price board (or /prices garri)"},
     {"command": "markets", "description": "Markets we track (or /markets Mile 1)"},
     {"command": "compare", "description": "Cheapest market for everything (or /compare garri)"},
+    {"command": "mystats", "description": "Agents: your prices, buyers brought and invite link"},
+    {"command": "leaderboard", "description": "Top market agents this week"},
     {"command": "help", "description": "How to use OjaSense"},
 ]
 TG_ABOUT = "Daily food prices from Port Harcourt markets. Ask in Pidgin or English, by text or voice note."

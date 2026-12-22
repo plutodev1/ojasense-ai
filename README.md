@@ -102,6 +102,13 @@ The sprint started on **Monday 14 December 2026, 4:00 PM WAT**. Git history show
 - Odd-price check: a post far outside the normal range must be confirmed with `!`
 - Reference prices for pepper, eggs, foreign rice and onions now come from a Port Harcourt survey (Mile One Market, Nov 2026)
 - Anonymous usage tracking and a `/stats` page (no message text, names or numbers stored)
+- Market agents without a code change (22 Dec 2026):
+  - The admin sends `/newcode trader Choba` (or `/newcode student Mile 1 5` for five codes) and gets one-time codes like `OJA-7KQ2M`
+  - A trader or student sends `JOIN OJA-7KQ2M` and can post prices at once; no Vercel setting or redeploy needed
+  - `STALL Mama Ngozi, Choba market, row 3` lists their stall, and `compare` shows it to buyers next to that market's price
+  - Each agent gets an invite link (`t.me/OjaSenseBot?start=CHOBA123`); new users who open it are counted for that agent, once each
+  - `/mystats` shows an agent's prices and new users this week; `/leaderboard` shows the top agents; `/agents` gives the admin an overview
+  - Admins are set with `ADMIN_IDS` (Telegram usernames, comma-separated; default `plutodev2`). Tables are in `supabase/schema.sql`
 
 ## Team and AI disclosure
 

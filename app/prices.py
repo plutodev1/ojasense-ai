@@ -29,6 +29,7 @@ class PriceBook:
         self.markets = self.seed["markets"]
         default_db = "/tmp/ojasense.db" if os.getenv("VERCEL") else str(ROOT / "data" / "ojasense.db")
         self.db_path = db_path or os.getenv("DB_PATH", default_db)
+        self.stall_lookup = None  # set by the app: item_key -> {market: stall}
         self._init_db()
 
     # ---- storage -------------------------------------------------------
@@ -119,11 +120,14 @@ class PriceBook:
                 msg += f"\nReference: N{ref['low']:,}-N{ref['high']:,} ({ref['source']})."
             return msg + "\nMarket agents post prices daily; check again soon."
         lines = [f"⚖️ {item['name']} ({item['unit']}), cheapest first:"]
+        stalls = self._stalls(key)
         for i, r in enumerate(reports):
             age = int((time.time() - r["ts"]) // 86400)
             when = "today" if age == 0 else f"{age}d ago"
             tag = (" ✅ cheapest" if i == 0 else " 💰 pays most" if i == len(reports) - 1 else "") if len(reports) > 1 else ""
             lines.append(f"{i + 1}. {r['market']}: N{r['price']:,} ({when}){tag}")
+            if r["market"] in stalls:
+                lines.append(f"   🏪 Seller: {stalls[r['market']]}")
         if len(reports) > 1:
             gap = reports[-1]["price"] - reports[0]["price"]
             lines.append(f"\nBuying? {reports[0]['market']} is N{gap:,} cheaper than {reports[-1]['market']}."
@@ -132,6 +136,12 @@ class PriceBook:
         if missing:
             lines.append("No report yet: " + ", ".join(missing) + ".")
         return "\n".join(lines)
+
+    def _stalls(self, key: str) -> dict[str, str]:
+        try:
+            return self.stall_lookup(key) if self.stall_lookup else {}
+        except Exception:
+            return {}  # a listing must never break a price answer
 
     def pool(self) -> str:
         """Price pool: cheapest market for every item that has live prices."""
@@ -227,10 +237,12 @@ class PriceBook:
         lines = [f"{item['name']} (per {item['unit']}):"]
         reports = self.latest_reports(key)
         if reports:
+            stalls = self._stalls(key)
             for r in reports:
                 age = int((time.time() - r["ts"]) // 86400)
                 when = "today" if age == 0 else f"{age}d ago"
-                lines.append(f"  - {r['market']}: N{r['price']:,} (reported {when})")
+                stall = stalls.get(r["market"])
+                lines.append(f"  - {r['market']}: N{r['price']:,} (reported {when})" + (f", seller: {stall}" if stall else ""))
             if len(reports) > 1:
                 lines.append(f"  - Cheapest: {reports[0]['market']}, N{reports[-1]['price'] - reports[0]['price']:,} less than {reports[-1]['market']}")
         ref = item.get("reference")
